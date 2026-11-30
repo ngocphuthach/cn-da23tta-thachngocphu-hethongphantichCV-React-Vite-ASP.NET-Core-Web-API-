@@ -12,8 +12,11 @@ public static class CvAnalysisDtoMapper
         DateTime createdAt,
         CvAnalysisStatus status,
         decimal? overallScore,
-        string? resultJson) =>
-        new(analysisId, cvId, createdAt, status.ToString(), overallScore, GetBestJobCode(resultJson));
+        string? resultJson)
+    {
+        var (bestJobCode, algorithmVersion, catalogVersion) = ExtractListMetadata(resultJson);
+        return new(analysisId, cvId, createdAt, status.ToString(), overallScore, bestJobCode, algorithmVersion, catalogVersion);
+    }
 
     public static CvAnalysisDetailDto ToDetailDto(CvAnalysis analysis) =>
         new(
@@ -52,40 +55,63 @@ public static class CvAnalysisDtoMapper
         return "Không thể hoàn tất phân tích CV. Vui lòng thử lại sau.";
     }
 
-    private static string? GetBestJobCode(string? resultJson)
+    private static (string? BestJobCode, string? AlgorithmVersion, long? CatalogVersion) ExtractListMetadata(string? resultJson)
     {
         if (string.IsNullOrWhiteSpace(resultJson))
         {
-            return null;
+            return (null, null, null);
         }
 
         try
         {
             using var document = JsonDocument.Parse(resultJson);
-            if (!document.RootElement.TryGetProperty("backendRanking", out var ranking)
-                || ranking.ValueKind != JsonValueKind.Array)
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
             {
-                return null;
+                return (null, null, null);
             }
 
-            foreach (var entry in ranking.EnumerateArray())
+            string? bestJobCode = null;
+            if (root.TryGetProperty("backendRanking", out var ranking)
+                && ranking.ValueKind == JsonValueKind.Array)
             {
-                if (entry.ValueKind == JsonValueKind.Object
-                    && entry.TryGetProperty("backendFitScore", out var score)
-                    && score.ValueKind == JsonValueKind.Number
-                    && entry.TryGetProperty("jobPositionCode", out var code)
-                    && code.ValueKind == JsonValueKind.String)
+                foreach (var entry in ranking.EnumerateArray())
                 {
-                    return code.GetString();
+                    if (entry.ValueKind == JsonValueKind.Object
+                        && entry.TryGetProperty("backendFitScore", out var score)
+                        && score.ValueKind == JsonValueKind.Number
+                        && entry.TryGetProperty("jobPositionCode", out var code)
+                        && code.ValueKind == JsonValueKind.String)
+                    {
+                        bestJobCode = code.GetString();
+                        break;
+                    }
                 }
             }
+
+            string? algorithmVersion = null;
+            if (root.TryGetProperty("algorithmVersion", out var algoProp) && algoProp.ValueKind == JsonValueKind.String)
+            {
+                algorithmVersion = algoProp.GetString();
+            }
+            else if (root.TryGetProperty("scoringAlgorithm", out var legacyAlgoProp) && legacyAlgoProp.ValueKind == JsonValueKind.String)
+            {
+                algorithmVersion = legacyAlgoProp.GetString();
+            }
+
+            long? catalogVersion = root.TryGetProperty("catalogVersion", out var catalogProp)
+                && catalogProp.ValueKind == JsonValueKind.Number
+                && catalogProp.TryGetInt64(out var parsedCatalogVersion)
+                ? parsedCatalogVersion
+                : null;
+
+            return (bestJobCode, algorithmVersion, catalogVersion);
         }
         catch (JsonException)
         {
             // Database CHECK constraints normally prevent invalid stored JSON.
+            return (null, null, null);
         }
-
-        return null;
     }
 
     private static JsonElement? ParseResult(string? resultJson)

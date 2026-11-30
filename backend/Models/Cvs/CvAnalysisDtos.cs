@@ -9,7 +9,9 @@ public sealed record CvAnalysisListDto(
     DateTime CreatedAt,
     string Status,
     decimal? OverallScore,
-    string? BestJobPositionCode);
+    string? BestJobPositionCode,
+    string? AlgorithmVersion = null,
+    long? CatalogVersion = null);
 
 public sealed record CvAnalysisDetailDto(
     Guid AnalysisId,
@@ -32,7 +34,26 @@ public sealed record CvAnalysisStartedDto(
     string Status,
     string Message);
 
+public sealed record CvSkillWeightDetail(
+    string SkillCode,
+    string Name,
+    byte Importance,
+    bool IsRequired,
+    decimal Weight);
+
 public sealed record CvAnalysisRankingEntry(
     string JobPositionCode,
     string JobPositionName,
-    decimal? BackendFitScore);
+    decimal? BackendFitScore,
+    decimal? TotalWeight = null,
+    decimal? MatchedWeight = null,
+    decimal? RequiredTotalWeight = null,
+    decimal? RequiredMatchedWeight = null,
+    decimal? OptionalTotalWeight = null,
+    decimal? OptionalMatchedWeight = null,
+    decimal? RequiredCoveragePercent = null,
+    bool HasCriticalRequiredGap = false,
+    IReadOnlyList<CvSkillWeightDetail>? MatchedRequiredSkills = null,
+    IReadOnlyList<CvSkillWeightDetail>? MissingRequiredSkills = null,
+    IReadOnlyList<CvSkillWeightDetail>? MatchedOptionalSkills = null,
+    string? ScoreExplanation = null);

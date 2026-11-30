@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
-import os
-import logging
+import asyncio
 import json
+import logging
+import os
 import re
 import secrets
+import threading
+import time
 import unicodedata
-from contextlib import asynccontextmanager
+import uuid
+from contextlib import asynccontextmanager, suppress
 from typing import Annotated
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
@@ -20,10 +24,12 @@ from starlette.formparsers import MultiPartParser
 
 from analyzer import (
     MAX_CV_BYTES,
+    MAX_CV_TEXT_CHARS,
+    MAX_REQUIREMENTS_CHARS,
     AnalysisError,
     AnalyzerDependencyError,
     InvalidCVError,
-    MAX_CV_TEXT_CHARS,
+    InvalidJobDescriptionError,
     analyze,
     analyze_cv_upload,
     load_environment,
@@ -31,7 +37,7 @@ from analyzer import (
     match_cv_upload_with_job,
     result_to_dict,
 )
-from llm_client import LLMError, load_config
+from llm_client import LLMError, RequestCancelledError, load_config
 
 
 analysis_logger = logging.getLogger("ai_service.analysis")
@@ -47,9 +53,11 @@ if not analysis_logger.handlers:
 # request accepted by this service. The CV itself is still capped at 5 MiB below.
 MAX_CATALOG_BYTES = 512 * 1024
 MAX_MULTIPART_BODY_BYTES = MAX_CV_BYTES + MAX_CATALOG_BYTES + 64 * 1024
+MAX_JOB_MATCH_MULTIPART_BODY_BYTES = MAX_CV_BYTES + MAX_REQUIREMENTS_CHARS * 6 + 64 * 1024
 # JSON may represent each non-ASCII character as a six-byte \\uXXXX escape.
 MAX_TEXT_REQUEST_BODY_BYTES = MAX_CV_TEXT_CHARS * 6 + MAX_CATALOG_BYTES + 16 * 1024
-MultiPartParser.spool_max_size = MAX_MULTIPART_BODY_BYTES + 1
+MAX_JOB_MATCH_TEXT_BODY_BYTES = (MAX_CV_TEXT_CHARS + MAX_REQUIREMENTS_CHARS) * 6 + 16 * 1024
+MultiPartParser.spool_max_size = max(MAX_MULTIPART_BODY_BYTES, MAX_JOB_MATCH_MULTIPART_BODY_BYTES) + 1
 
 
 class AnalyzeTextRequest(BaseModel):
@@ -141,11 +149,14 @@ class InMemoryAnalyzeRequestMiddleware:
             if message["type"] != "http.request":
                 continue
             body.extend(message.get("body", b""))
-            max_body_bytes = (
-                MAX_MULTIPART_BODY_BYTES
-                if scope["path"] == "/analyze"
-                else MAX_TEXT_REQUEST_BODY_BYTES
-            )
+            if scope["path"] == "/analyze":
+                max_body_bytes = MAX_MULTIPART_BODY_BYTES
+            elif scope["path"] == "/match-job":
+                max_body_bytes = MAX_JOB_MATCH_MULTIPART_BODY_BYTES
+            elif scope["path"] == "/match-job-text":
+                max_body_bytes = MAX_JOB_MATCH_TEXT_BODY_BYTES
+            else:
+                max_body_bytes = MAX_TEXT_REQUEST_BODY_BYTES
             if len(body) > max_body_bytes:
                 response = JSONResponse(
                     status_code=400,
@@ -218,13 +229,101 @@ def root() -> dict[str, str]:
     }
 
 
+_CORRELATION_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
+def _resolve_correlation_id(raw_header: str | None) -> str:
+    candidate = (raw_header or "").strip()
+    if candidate and _CORRELATION_PATTERN.fullmatch(candidate):
+        return candidate
+    return uuid.uuid4().hex[:16]
+
+
+async def _run_cancellable_in_threadpool(request: Request, fn, *args, **kwargs):
+    cancel_event = threading.Event()
+
+    async def watch_disconnect():
+        try:
+            while not cancel_event.is_set():
+                await asyncio.sleep(0.25)
+                if await request.is_disconnected():
+                    cancel_event.set()
+                    return
+        except asyncio.CancelledError:
+            return
+        except Exception:
+            return
+
+    monitor_task = asyncio.create_task(watch_disconnect())
+    try:
+        return await run_in_threadpool(fn, *args, cancel_check=cancel_event.is_set, **kwargs)
+    finally:
+        cancel_event.set()
+        monitor_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await monitor_task
+
+
+def _safe_llm_error_response(exc: LLMError, correlation_id: str) -> JSONResponse:
+    if isinstance(exc, RequestCancelledError):
+        return JSONResponse(
+            status_code=499,
+            content={
+                "detail": "Yêu cầu phân tích đã bị hủy.",
+                "errorCode": "REQUEST_CANCELLED",
+                "correlationId": correlation_id,
+            },
+            headers={"X-Correlation-Id": correlation_id},
+        )
+    if exc.is_timeout or exc.status_code == 504:
+        return JSONResponse(
+            status_code=504,
+            content={
+                "detail": "Dịch vụ AI xử lý quá thời gian cho phép. Vui lòng thử lại sau.",
+                "errorCode": "LLM_TIMEOUT",
+                "correlationId": correlation_id,
+            },
+            headers={"X-Correlation-Id": correlation_id},
+        )
+    if exc.status_code in (401, 403):
+        reason = "LLM từ chối API key hoặc key không có quyền."
+        error_code = "LLM_AUTH_ERROR"
+    elif exc.status_code == 402:
+        reason = "Tài khoản LLM hết tín dụng hoặc cần thanh toán."
+        error_code = "LLM_QUOTA_EXCEEDED"
+    elif exc.status_code == 429:
+        reason = "LLM hết quota hoặc đang giới hạn tốc độ; thử lại sau."
+        error_code = "LLM_RATE_LIMITED"
+    elif exc.is_connection_error:
+        reason = "Không kết nối được dịch vụ LLM; kiểm tra mạng hoặc endpoint."
+        error_code = "LLM_CONNECTION_ERROR"
+    elif exc.status_code is not None and exc.status_code >= 500:
+        reason = "Dịch vụ LLM đang gặp lỗi; thử lại sau."
+        error_code = "LLM_UPSTREAM_ERROR"
+    else:
+        reason = "Dịch vụ LLM không xử lý được yêu cầu."
+        error_code = "LLM_ERROR"
+    return JSONResponse(
+        status_code=502,
+        content={
+            "detail": reason,
+            "errorCode": error_code,
+            "correlationId": correlation_id,
+        },
+        headers={"X-Correlation-Id": correlation_id},
+    )
+
+
 @app.post("/analyze", tags=["analysis"])
 async def analyze_cv(
     request: Request,
     file: Annotated[UploadFile, File(description="CV PDF hoặc DOCX, tối đa 5 MB")],
     catalog_payload: Annotated[str, Form(alias="catalog")],
     x_internal_key: Annotated[str | None, Header(alias="X-Internal-Key")] = None,
-) -> dict:
+    x_correlation_id: Annotated[str | None, Header(alias="X-Correlation-Id")] = None,
+):
+    correlation_id = _resolve_correlation_id(x_correlation_id)
+    started_at = time.perf_counter()
     require_internal_key(request, x_internal_key)
     if request.app.state.llm_config is None:
         raise HTTPException(status_code=502, detail="Cấu hình provider LLM chưa đầy đủ.")
@@ -238,7 +337,8 @@ async def analyze_cv(
         if len(content) > MAX_CV_BYTES:
             raise InvalidCVError("File CV vượt quá giới hạn 5 MB.")
 
-        result = await run_in_threadpool(
+        result = await _run_cancellable_in_threadpool(
+            request,
             analyze_cv_upload,
             file.filename or "",
             content,
@@ -247,33 +347,58 @@ async def analyze_cv(
             positions_by_code,
             request.app.state.llm_config,
         )
+        analysis_logger.info(
+            "ai_request endpoint=/analyze status=200 correlation_id=%s elapsed_ms=%.1f",
+            correlation_id,
+            (time.perf_counter() - started_at) * 1000,
+        )
         return result_to_dict(result)
     except InvalidCVError as exc:
+        analysis_logger.warning(
+            "ai_request endpoint=/analyze status=400 correlation_id=%s error_code=INVALID_CV elapsed_ms=%.1f",
+            correlation_id,
+            (time.perf_counter() - started_at) * 1000,
+        )
         raise HTTPException(status_code=400, detail=str(exc)) from None
     except AnalyzerDependencyError:
+        analysis_logger.error(
+            "ai_request endpoint=/analyze status=500 correlation_id=%s error_code=MISSING_DEPENDENCY elapsed_ms=%.1f",
+            correlation_id,
+            (time.perf_counter() - started_at) * 1000,
+        )
         raise HTTPException(
             status_code=500,
             detail="AI Service thiếu thư viện xử lý PDF hoặc DOCX.",
         ) from None
+    except RequestCancelledError as exc:
+        analysis_logger.warning(
+            "ai_request endpoint=/analyze status=499 correlation_id=%s error_code=REQUEST_CANCELLED elapsed_ms=%.1f",
+            correlation_id,
+            (time.perf_counter() - started_at) * 1000,
+        )
+        return _safe_llm_error_response(exc, correlation_id)
     except LLMError as exc:
-        if exc.status_code in (401, 403):
-            reason = "LLM từ chối API key hoặc key không có quyền."
-        elif exc.status_code == 402:
-            reason = "Tài khoản LLM hết tín dụng hoặc cần thanh toán."
-        elif exc.status_code == 429:
-            reason = "LLM hết quota hoặc đang giới hạn tốc độ; thử lại sau."
-        elif exc.is_connection_error:
-            reason = "Không kết nối được dịch vụ LLM; kiểm tra mạng hoặc endpoint."
-        elif exc.status_code is not None and exc.status_code >= 500:
-            reason = "Dịch vụ LLM đang gặp lỗi; thử lại sau."
-        else:
-            reason = "Dịch vụ LLM không xử lý được yêu cầu."
-        raise HTTPException(status_code=502, detail=reason) from None
+        status_label = 504 if (exc.is_timeout or exc.status_code == 504) else 502
+        analysis_logger.warning(
+            "ai_request endpoint=/analyze status=%d correlation_id=%s upstream_status=%s elapsed_ms=%.1f",
+            status_label,
+            correlation_id,
+            exc.status_code if exc.status_code is not None else "none",
+            (time.perf_counter() - started_at) * 1000,
+        )
+        return _safe_llm_error_response(exc, correlation_id)
     except AnalysisError:
+        analysis_logger.warning(
+            "ai_request endpoint=/analyze status=502 correlation_id=%s error_code=INVALID_AI_JSON elapsed_ms=%.1f",
+            correlation_id,
+            (time.perf_counter() - started_at) * 1000,
+        )
         raise HTTPException(
             status_code=502,
             detail="LLM không trả JSON hợp lệ sau lần thử lại.",
         ) from None
+    finally:
+        await file.close()
 
 
 @app.post("/analyze-text", tags=["analysis"])
@@ -281,7 +406,10 @@ async def analyze_cv_text(
     payload: AnalyzeTextRequest,
     request: Request,
     x_internal_key: Annotated[str | None, Header(alias="X-Internal-Key")] = None,
-) -> dict:
+    x_correlation_id: Annotated[str | None, Header(alias="X-Correlation-Id")] = None,
+):
+    correlation_id = _resolve_correlation_id(x_correlation_id)
+    started_at = time.perf_counter()
     require_internal_key(request, x_internal_key)
     if request.app.state.llm_config is None:
         raise HTTPException(status_code=502, detail="Cấu hình provider LLM chưa đầy đủ.")
@@ -290,7 +418,8 @@ async def analyze_cv_text(
         raise HTTPException(status_code=400, detail="Nội dung CV phải có từ 1 đến 30.000 ký tự.")
 
     try:
-        result = await run_in_threadpool(
+        result = await _run_cancellable_in_threadpool(
+            request,
             analyze,
             payload.text,
             catalog,
@@ -298,23 +427,18 @@ async def analyze_cv_text(
             positions_by_code,
             request.app.state.llm_config,
         )
+        analysis_logger.info(
+            "ai_request endpoint=/analyze-text status=200 correlation_id=%s elapsed_ms=%.1f",
+            correlation_id,
+            (time.perf_counter() - started_at) * 1000,
+        )
         return result_to_dict(result)
     except InvalidCVError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
+    except RequestCancelledError as exc:
+        return _safe_llm_error_response(exc, correlation_id)
     except LLMError as exc:
-        if exc.status_code in (401, 403):
-            reason = "LLM từ chối API key hoặc key không có quyền."
-        elif exc.status_code == 402:
-            reason = "Tài khoản LLM hết tín dụng hoặc cần thanh toán."
-        elif exc.status_code == 429:
-            reason = "LLM hết quota hoặc đang giới hạn tốc độ; thử lại sau."
-        elif exc.is_connection_error:
-            reason = "Không kết nối được dịch vụ LLM; kiểm tra mạng hoặc endpoint."
-        elif exc.status_code is not None and exc.status_code >= 500:
-            reason = "Dịch vụ LLM đang gặp lỗi; thử lại sau."
-        else:
-            reason = "Dịch vụ LLM không xử lý được yêu cầu."
-        raise HTTPException(status_code=502, detail=reason) from None
+        return _safe_llm_error_response(exc, correlation_id)
     except AnalysisError:
         raise HTTPException(
             status_code=502,
@@ -338,12 +462,16 @@ async def match_cv_job(
     positionTitle: Annotated[str, Form()] = "",
     requirements: Annotated[str, Form()] = "",
     x_internal_key: Annotated[str | None, Header(alias="X-Internal-Key")] = None,
-) -> dict:
+    x_correlation_id: Annotated[str | None, Header(alias="X-Correlation-Id")] = None,
+):
+    correlation_id = _resolve_correlation_id(x_correlation_id)
+    started_at = time.perf_counter()
     require_internal_key(request, x_internal_key)
     if request.app.state.llm_config is None:
         raise HTTPException(status_code=502, detail="Cấu hình provider LLM chưa đầy đủ.")
-    if not requirements.strip():
-        raise HTTPException(status_code=400, detail="Vui lòng cung cấp yêu cầu của nhà tuyển dụng.")
+    req_trimmed = requirements.strip()
+    if not req_trimmed or len(req_trimmed.encode("utf-16-le")) // 2 > MAX_REQUIREMENTS_CHARS:
+        raise HTTPException(status_code=400, detail="Yêu cầu tuyển dụng phải có từ 1 đến 40.000 ký tự.")
 
     try:
         try:
@@ -353,23 +481,35 @@ async def match_cv_job(
         if len(content) > MAX_CV_BYTES:
             raise InvalidCVError("File CV vượt quá giới hạn 5 MB.")
 
-        return await run_in_threadpool(
+        matched = await _run_cancellable_in_threadpool(
+            request,
             match_cv_upload_with_job,
             file.filename or "",
             content,
             companyName.strip(),
             positionTitle.strip(),
-            requirements.strip(),
+            req_trimmed,
             request.app.state.llm_config,
         )
-    except InvalidCVError as exc:
+        analysis_logger.info(
+            "ai_request endpoint=/match-job status=200 correlation_id=%s elapsed_ms=%.1f",
+            correlation_id,
+            (time.perf_counter() - started_at) * 1000,
+        )
+        return matched
+    except (InvalidCVError, InvalidJobDescriptionError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
     except AnalyzerDependencyError:
         raise HTTPException(status_code=500, detail="AI Service thiếu thư viện xử lý tài liệu.") from None
+    except RequestCancelledError as exc:
+        return _safe_llm_error_response(exc, correlation_id)
     except LLMError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from None
-    except AnalysisError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from None
+        return _safe_llm_error_response(exc, correlation_id)
+    except AnalysisError:
+        raise HTTPException(
+            status_code=502,
+            detail="AI chưa thể đối chiếu CV với yêu cầu tuyển dụng một cách hợp lệ. Vui lòng thử lại.",
+        ) from None
     finally:
         await file.close()
 
@@ -379,24 +519,44 @@ async def match_cv_text_job(
     payload: MatchJobTextRequest,
     request: Request,
     x_internal_key: Annotated[str | None, Header(alias="X-Internal-Key")] = None,
-) -> dict:
+    x_correlation_id: Annotated[str | None, Header(alias="X-Correlation-Id")] = None,
+):
+    correlation_id = _resolve_correlation_id(x_correlation_id)
+    started_at = time.perf_counter()
     require_internal_key(request, x_internal_key)
     if request.app.state.llm_config is None:
         raise HTTPException(status_code=502, detail="Cấu hình provider LLM chưa đầy đủ.")
-    if not payload.requirements.strip():
-        raise HTTPException(status_code=400, detail="Vui lòng cung cấp yêu cầu của nhà tuyển dụng.")
+    if not payload.text.strip() or len(payload.text.encode("utf-16-le")) // 2 > MAX_CV_TEXT_CHARS:
+        raise HTTPException(status_code=400, detail="Nội dung CV phải có từ 1 đến 30.000 ký tự.")
+    req_trimmed = payload.requirements.strip()
+    if not req_trimmed or len(req_trimmed.encode("utf-16-le")) // 2 > MAX_REQUIREMENTS_CHARS:
+        raise HTTPException(status_code=400, detail="Yêu cầu tuyển dụng phải có từ 1 đến 40.000 ký tự.")
 
     try:
-        return await run_in_threadpool(
+        matched = await _run_cancellable_in_threadpool(
+            request,
             match_cv_with_job,
             payload.text,
             payload.companyName.strip(),
             payload.positionTitle.strip(),
-            payload.requirements.strip(),
+            req_trimmed,
             request.app.state.llm_config,
         )
+        analysis_logger.info(
+            "ai_request endpoint=/match-job-text status=200 correlation_id=%s elapsed_ms=%.1f",
+            correlation_id,
+            (time.perf_counter() - started_at) * 1000,
+        )
+        return matched
+    except (InvalidCVError, InvalidJobDescriptionError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    except RequestCancelledError as exc:
+        return _safe_llm_error_response(exc, correlation_id)
     except LLMError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from None
-    except AnalysisError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from None
+        return _safe_llm_error_response(exc, correlation_id)
+    except AnalysisError:
+        raise HTTPException(
+            status_code=502,
+            detail="AI chưa thể đối chiếu CV với yêu cầu tuyển dụng một cách hợp lệ. Vui lòng thử lại.",
+        ) from None
 

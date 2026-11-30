@@ -14,6 +14,7 @@ public sealed class CvAnalysisService(
     CvFileStorage fileStorage,
     AiServiceClient aiServiceClient,
     CareerCatalogSnapshotReader catalogSnapshotReader,
+    CareerScoringService careerScoringService,
     ILogger<CvAnalysisService> logger)
 {
     private const int MaxResultJsonBytes = 1024 * 1024;
@@ -86,6 +87,8 @@ public sealed class CvAnalysisService(
         await dbContext.SaveChangesAsync(CancellationToken.None);
     }
 
+    private static readonly TimeSpan AnalysisExecutionTimeout = TimeSpan.FromMinutes(4);
+
     public async Task ProcessPendingAsync(Guid analysisId, CancellationToken cancellationToken)
     {
         var totalTimer = Stopwatch.StartNew();
@@ -102,16 +105,20 @@ public sealed class CvAnalysisService(
             return;
         }
 
+        using var timeoutCts = new CancellationTokenSource(AnalysisExecutionTimeout);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
+        var executionToken = linkedCts.Token;
+
         var failureCode = CvAnalysisFailureCode.Unknown;
         try
         {
             var analysis = await dbContext.CVAnalyses
-                .SingleAsync(item => item.AnalysisId == analysisId, cancellationToken);
+                .SingleAsync(item => item.AnalysisId == analysisId, executionToken);
             var cvSource = await dbContext.CVs.AsNoTracking()
                 .Where(item => item.CvId == analysis.CvId)
                 .Select(item => new { item.SourceType, item.FileStorageKey, item.FileExtension, item.ContentText })
-                .SingleAsync(cancellationToken);
-            var catalogSnapshot = await catalogSnapshotReader.ReadActiveAsync(cancellationToken);
+                .SingleAsync(executionToken);
+            var catalogSnapshot = await catalogSnapshotReader.ReadActiveAsync(executionToken);
             failureCode = CvAnalysisFailureCode.FileInvalid;
 
             string aiJson;
@@ -129,7 +136,7 @@ public sealed class CvAnalysisService(
                     }
 
                     failureCode = CvAnalysisFailureCode.AiUnavailable;
-                    var aiResponse = await aiServiceClient.AnalyzeTextAsync(cvText, catalogSnapshot, cancellationToken);
+                    var aiResponse = await aiServiceClient.AnalyzeTextAsync(cvText, catalogSnapshot, executionToken);
                     aiJson = aiResponse.Json;
                     aiServiceMs = aiResponse.ElapsedMilliseconds;
                 }
@@ -141,7 +148,7 @@ public sealed class CvAnalysisService(
                         storagePath, FileMode.Open, FileAccess.Read, FileShare.Read,
                         bufferSize: 81920, useAsync: true);
                     failureCode = CvAnalysisFailureCode.AiUnavailable;
-                    var aiResponse = await aiServiceClient.AnalyzeAsync(cvStream, extension, catalogSnapshot, cancellationToken);
+                    var aiResponse = await aiServiceClient.AnalyzeAsync(cvStream, extension, catalogSnapshot, executionToken);
                     aiJson = aiResponse.Json;
                     aiServiceMs = aiResponse.ElapsedMilliseconds;
                 }
@@ -163,7 +170,7 @@ public sealed class CvAnalysisService(
             decimal? overallScore;
             try
             {
-                (resultJson, overallScore) = ValidateAndEnrich(aiJson, catalogSnapshot);
+                (resultJson, overallScore) = careerScoringService.ValidateAndScore(aiJson, catalogSnapshot);
             }
             finally
             {
@@ -181,7 +188,7 @@ public sealed class CvAnalysisService(
             var saveTimer = Stopwatch.StartNew();
             try
             {
-                await dbContext.SaveChangesAsync(cancellationToken);
+                await dbContext.SaveChangesAsync(executionToken);
             }
             finally
             {
@@ -200,6 +207,7 @@ public sealed class CvAnalysisService(
         {
             failureCode = exception switch
             {
+                OperationCanceledException => CvAnalysisFailureCode.AiTimeout,
                 AiServiceUnavailableException { IsTimeout: true } => CvAnalysisFailureCode.AiTimeout,
                 AiServiceUnavailableException { HttpStatusCode: >= 400 and < 500 } => CvAnalysisFailureCode.AiRejected,
                 AiServiceUnavailableException => CvAnalysisFailureCode.AiUnavailable,
@@ -283,6 +291,10 @@ public sealed class CvAnalysisService(
 
     private static string GetSafeFailureReason(Exception exception) => exception switch
     {
+        OperationCanceledException =>
+            "Yêu cầu phân tích AI đã vượt quá thời gian xử lý. Vui lòng thử lại sau.",
+        AiServiceUnavailableException { IsTimeout: true } =>
+            "Dịch vụ AI xử lý quá thời gian cho phép. Vui lòng thử lại sau.",
         AiServiceUnavailableException { HttpStatusCode: 400 } =>
             "Dịch vụ AI không xử lý được yêu cầu này. Vui lòng kiểm tra CV rồi thử lại.",
         AiServiceUnavailableException { HttpStatusCode: 401 or 403 } =>
@@ -297,110 +309,6 @@ public sealed class CvAnalysisService(
             "Dịch vụ AI tạm thời gặp lỗi. Vui lòng thử lại sau.",
         _ => "Không thể hoàn tất phân tích CV. Vui lòng thử lại sau.",
     };
-
-    private static (string Json, decimal? OverallScore) ValidateAndEnrich(
-        string aiJson,
-        CareerCatalogSnapshot catalogSnapshot)
-    {
-        if (System.Text.Encoding.UTF8.GetByteCount(aiJson) > MaxResultJsonBytes)
-        {
-            throw new InvalidDataException();
-        }
-
-        using var document = JsonDocument.Parse(aiJson, new JsonDocumentOptions { MaxDepth = 32 });
-        var root = document.RootElement;
-        if (root.ValueKind != JsonValueKind.Object
-            || !root.TryGetProperty("schemaVersion", out var schemaVersion)
-            || schemaVersion.ValueKind != JsonValueKind.String
-            || schemaVersion.GetString() != "1.0"
-            || !root.TryGetProperty("detectedSkills", out var detectedSkills)
-            || detectedSkills.ValueKind != JsonValueKind.Array
-            || !root.TryGetProperty("careerRecommendations", out var recommendations)
-            || recommendations.ValueKind != JsonValueKind.Array)
-        {
-            throw new InvalidDataException();
-        }
-
-        var detectedCodes = new HashSet<string>(StringComparer.Ordinal);
-        var evidenceUnverifiedCount = 0;
-        foreach (var skill in detectedSkills.EnumerateArray())
-        {
-            if (skill.ValueKind != JsonValueKind.Object
-                || !skill.TryGetProperty("skillCode", out var codeElement)
-                || codeElement.ValueKind != JsonValueKind.String
-                || !skill.TryGetProperty("evidenceVerified", out var verifiedElement)
-                || verifiedElement.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-            {
-                throw new InvalidDataException();
-            }
-
-            var code = codeElement.GetString();
-            if (string.IsNullOrWhiteSpace(code))
-            {
-                throw new InvalidDataException();
-            }
-
-            detectedCodes.Add(code);
-            if (!verifiedElement.GetBoolean())
-            {
-                evidenceUnverifiedCount++;
-            }
-        }
-
-        var knownSkillCodes = catalogSnapshot.Skills.Select(skill => skill.Code)
-            .ToHashSet(StringComparer.Ordinal);
-        if (detectedCodes.Any(code => !knownSkillCodes.Contains(code)))
-        {
-            throw new InvalidDataException();
-        }
-
-        if (catalogSnapshot.JobPositions.SelectMany(position => position.Skills)
-            .Any(link => link.Importance is < 1 or > 5))
-        {
-            throw new InvalidDataException();
-        }
-
-        var ranking = catalogSnapshot.JobPositions.Select(position =>
-        {
-            var requiredSkills = position.Skills.Where(link => link.IsRequired).ToArray();
-            var totalImportance = requiredSkills.Sum(link => (int)link.Importance);
-            decimal? score = null;
-            if (totalImportance > 0)
-            {
-                var matchedImportance = requiredSkills
-                    .Where(link => detectedCodes.Contains(link.Code))
-                    .Sum(link => (int)link.Importance);
-                score = Math.Round(100m * matchedImportance / totalImportance, 2, MidpointRounding.AwayFromZero);
-            }
-
-            return new CvAnalysisRankingEntry(position.Code, position.Name, score);
-        })
-        .OrderByDescending(item => item.BackendFitScore.HasValue)
-        .ThenByDescending(item => item.BackendFitScore)
-        .ThenBy(item => item.JobPositionCode, StringComparer.Ordinal)
-        .ToArray();
-
-        var enriched = JsonNode.Parse(aiJson)?.AsObject() ?? throw new InvalidDataException();
-        enriched["backendRanking"] = JsonSerializer.SerializeToNode(ranking, ResultJsonOptions);
-        enriched["evidenceUnverifiedCount"] = evidenceUnverifiedCount;
-        enriched["catalogVersion"] = catalogSnapshot.CatalogVersion;
-        enriched["scoringAlgorithm"] = "weighted-required-skills-v1";
-        var serialized = enriched.ToJsonString();
-        if (System.Text.Encoding.UTF8.GetByteCount(serialized) > MaxResultJsonBytes)
-        {
-            throw new InvalidDataException();
-        }
-
-        var overallScore = ranking
-            .Where(item => item.BackendFitScore.HasValue)
-            .Select(item => item.BackendFitScore!.Value)
-            .DefaultIfEmpty()
-            .Max();
-        decimal? resultScore = ranking.Any(item => item.BackendFitScore.HasValue)
-            ? overallScore
-            : null;
-        return (serialized, resultScore);
-    }
 }
 
 public sealed class OwnedCvNotFoundException : Exception

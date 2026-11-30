@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Claims;
 using System.Text.Json;
 using CvAdvisor.Api.Data;
@@ -22,11 +23,13 @@ public sealed class CvsController(
     AnalysisWorkQueue analysisWorkQueue,
     AiServiceClient aiServiceClient,
     EmployerJobService employerJobService,
+    JobMatchScoringService jobMatchScoringService,
     ILogger<CvsController> logger) : ControllerBase
 {
     private const int MaxCvsPerUser = 50;
 
     [HttpPost]
+    [EnableRateLimiting("ManualCvByUser")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<ActionResult<CvDto>> Upload(
@@ -345,43 +348,91 @@ public sealed class CvsController(
                 response = await aiServiceClient.MatchJobAsync(cvStream, extension, company, position, requirements, cancellationToken);
             }
 
+            JobMatchScoreResult scored;
             try
             {
-                using var doc = JsonDocument.Parse(response.Json);
-                var root = doc.RootElement;
-                decimal? score = root.TryGetProperty("matchScore", out var scoreProp) && scoreProp.TryGetDecimal(out var parsedScore)
-                    ? Math.Clamp(parsedScore, 0m, 100m)
-                    : null;
-                var verdict = root.TryGetProperty("verdict", out var verdictProp) && verdictProp.ValueKind == JsonValueKind.String
-                    ? (verdictProp.GetString() ?? "Khá phù hợp")
-                    : "Khá phù hợp";
-                if (verdict.Length > 150) verdict = verdict[..150];
+                scored = jobMatchScoringService.ValidateAndScore(response.Json, company, position);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or JsonException)
+            {
+                logger.LogWarning("Invalid AI job match result for CvId={CvId}. ErrorType={ErrorType}",
+                    cvId, ex.GetType().Name);
+                return StatusCode(StatusCodes.Status502BadGateway,
+                    new { message = "Kết quả đối chiếu từ dịch vụ AI không hợp lệ. Vui lòng thử lại sau." });
+            }
 
-                var matchRecord = new CvJobMatch
-                {
-                    CvId = cvId,
-                    EmployerJobPostingId = postingId,
-                    CompanyName = company.Length > 200 ? company[..200] : company,
-                    PositionTitle = position.Length > 200 ? position[..200] : position,
-                    MatchScore = score,
-                    Verdict = verdict,
-                    ResultJson = response.Json,
-                };
-                dbContext.CvJobMatches.Add(matchRecord);
+            var matchRecord = new CvJobMatch
+            {
+                CvId = cvId,
+                EmployerJobPostingId = postingId,
+                CompanyName = company.Length > 200 ? company[..200] : company,
+                PositionTitle = position.Length > 200 ? position[..200] : position,
+                MatchScore = scored.MatchScore,
+                Verdict = scored.Verdict.Length > 150 ? scored.Verdict[..150] : scored.Verdict,
+                ResultJson = scored.Json,
+            };
+            dbContext.CvJobMatches.Add(matchRecord);
+            try
+            {
                 await dbContext.SaveChangesAsync(cancellationToken);
             }
-            catch (Exception ex) when (ex is JsonException or DbUpdateException)
+            catch (DbUpdateException ex)
             {
-                logger.LogWarning(ex, "Could not persist CV job match history for CvId {CvId}.", cvId);
+                logger.LogError("Could not persist CV job match history for CvId={CvId}. ErrorType={ErrorType}",
+                    cvId, ex.GetType().Name);
+                return StatusCode(StatusCodes.Status500InternalServerError,
+                    new { message = "Không thể lưu kết quả đối chiếu vào cơ sở dữ liệu. Vui lòng thử lại sau." });
             }
 
-            return Content(response.Json, "application/json");
+            return Content(scored.Json, "application/json");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            var traceId = HttpContext?.TraceIdentifier ?? Activity.Current?.Id ?? string.Empty;
+            logger.LogInformation("CV job match request was cancelled by client. CvId={CvId} TraceId={TraceId}",
+                cvId, traceId);
+            return StatusCode(499, new
+            {
+                message = "Yêu cầu đối chiếu đã bị hủy.",
+                errorCode = "REQUEST_CANCELLED",
+                traceId,
+            });
         }
         catch (AiServiceUnavailableException ex)
         {
-            logger.LogWarning(ex, "Could not match CV with recruiter requirements.");
-            return StatusCode(StatusCodes.Status502BadGateway,
-                new { message = "Dịch vụ AI tạm thời không thể phân tích độ khớp với nhà tuyển dụng. Vui lòng thử lại sau." });
+            var traceId = HttpContext?.TraceIdentifier ?? Activity.Current?.Id ?? string.Empty;
+            if (ex.HttpStatusCode == StatusCodes.Status400BadRequest)
+            {
+                return BadRequest(new
+                {
+                    message = "Yêu cầu tuyển dụng hoặc nội dung CV chưa đủ tiêu chí hợp lệ để đối chiếu.",
+                    errorCode = "INVALID_MATCH_INPUT",
+                    traceId,
+                });
+            }
+
+            if (ex.IsTimeout || ex.HttpStatusCode == StatusCodes.Status504GatewayTimeout)
+            {
+                logger.LogWarning(
+                    "CV job match timed out. CvId={CvId} StatusCode={StatusCode} TraceId={TraceId}",
+                    cvId, ex.HttpStatusCode, traceId);
+                return StatusCode(StatusCodes.Status504GatewayTimeout, new
+                {
+                    message = "Dịch vụ AI xử lý quá thời gian cho phép. Vui lòng thử lại sau.",
+                    errorCode = "AI_TIMEOUT",
+                    traceId,
+                });
+            }
+
+            logger.LogWarning(
+                "Could not match CV with recruiter requirements. CvId={CvId} StatusCode={StatusCode} IsTimeout={IsTimeout} TraceId={TraceId}",
+                cvId, ex.HttpStatusCode, ex.IsTimeout, traceId);
+            return StatusCode(StatusCodes.Status502BadGateway, new
+            {
+                message = "Dịch vụ AI tạm thời không thể phân tích độ khớp với nhà tuyển dụng. Vui lòng thử lại sau.",
+                errorCode = "AI_UNAVAILABLE",
+                traceId,
+            });
         }
     }
 
