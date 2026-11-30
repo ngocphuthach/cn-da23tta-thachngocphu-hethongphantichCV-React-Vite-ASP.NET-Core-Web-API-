@@ -9,6 +9,7 @@ import { getFriendlyError } from '../services/apiClient'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 import { useCountUp } from '../hooks/useCountUp'
 import { fireConfetti } from '../utils/confetti'
+import { normalizeAnalysisDisplay } from '../utils/analysisView'
 import {
   SparklesIcon,
   CheckCircleIcon,
@@ -168,6 +169,8 @@ export function AnalysisResultPage() {
     async function findPreviousCompleted() {
       setPreviousScore(null)
       if (loading || analysis?.status !== 'Completed' || analysis.overallScore == null) return
+      const currentAlgo = analysis?.result?.algorithmVersion || analysis?.result?.scoringAlgorithm || 'weighted-required-skills-v1'
+      const currentCatalog = analysis?.result?.catalogVersion ?? null
       try {
         const firstPage = await cvService.listAnalyses(token, 1, 100)
         const pageCount = Math.ceil(firstPage.totalCount / firstPage.pageSize)
@@ -182,7 +185,15 @@ export function AnalysisResultPage() {
             foundCurrent = true
             startIndex = currentIndex + 1
           }
-          const previous = items.slice(startIndex).find((item) => item.status === 'Completed' && item.overallScore != null && Number.isFinite(Number(item.overallScore)))
+          const previous = items.slice(startIndex).find((item) => {
+            if (item.status !== 'Completed' || item.overallScore == null || !Number.isFinite(Number(item.overallScore))) {
+              return false
+            }
+            const prevAlgo = item.algorithmVersion || 'weighted-required-skills-v1'
+            const sameAlgorithm = prevAlgo === currentAlgo
+            const sameCatalog = currentCatalog == null || item.catalogVersion === currentCatalog
+            return sameAlgorithm && sameCatalog
+          })
           if (previous) {
             const current = Number(analysis.overallScore)
             const previousValue = Number(previous.overallScore)
@@ -194,7 +205,7 @@ export function AnalysisResultPage() {
     }
     findPreviousCompleted()
     return () => { active = false }
-  }, [analysis?.overallScore, analysis?.status, analysisId, loading, token])
+  }, [analysis?.overallScore, analysis?.result?.algorithmVersion, analysis?.result?.catalogVersion, analysis?.result?.scoringAlgorithm, analysis?.status, analysisId, loading, token])
 
   // Confetti trigger if score >= 75
   useEffect(() => {
@@ -211,23 +222,28 @@ export function AnalysisResultPage() {
     </>
   )
 
-  const result = analysis?.result || {}
-  const jobs = Array.isArray(result.careerRecommendations) ? result.careerRecommendations : []
-  const ranking = Array.isArray(result.backendRanking) ? [...result.backendRanking].sort((a, b) => {
-    if (a.backendFitScore == null) return b.backendFitScore == null ? 0 : 1
-    if (b.backendFitScore == null) return -1
-    return Number(b.backendFitScore) - Number(a.backendFitScore)
-  }) : []
-  const radarJobs = ranking.filter((job) => job.backendFitScore !== null && job.backendFitScore !== undefined && Number.isFinite(Number(job.backendFitScore))).slice(0, 5).map((job) => ({ ...job, backendFitScore: Number(job.backendFitScore) }))
-  const skills = Array.isArray(result.detectedSkills) ? result.detectedSkills : []
-  const missingSkills = jobs.flatMap((job) => (Array.isArray(job.missingSkills) ? job.missingSkills.map((skill) => ({ ...skill, jobName: job.jobPositionName })) : []))
-  const improvements = Array.isArray(result.cvImprovements) ? result.cvImprovements : []
+  const {
+    result,
+    ranking,
+    hasBackendRanking,
+    jobs,
+    radarJobs,
+    skills,
+    missingSkills,
+    improvements,
+    topJob,
+    hasValidOverallScore,
+    overallScoreNum,
+  } = normalizeAnalysisDisplay(analysis)
 
-  const topJob = ranking[0] || null
-  const overallScoreNum = Number(analysis?.overallScore) || 0
+  const hasNotAssessed = skills.some((s) => s.level === 'NotAssessed' || s.level === 'Unknown')
+  const skillFilterOptions = hasNotAssessed
+    ? ['ALL', 'Advanced', 'Intermediate', 'Beginner', 'NotAssessed']
+    : ['ALL', 'Advanced', 'Intermediate', 'Beginner']
 
   const filteredSkills = skills.filter((s) => {
     if (skillFilter === 'ALL') return true
+    if (skillFilter === 'NotAssessed') return s.level === 'NotAssessed' || s.level === 'Unknown'
     return s.level === skillFilter
   })
 
@@ -285,10 +301,20 @@ export function AnalysisResultPage() {
                 <ScoreGauge score={analysis.overallScore} />
                 <div>
                   <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--ink)' }}>
-                    {overallScoreNum >= 80 ? 'Rất phù hợp' : overallScoreNum >= 60 ? 'Khá phù hợp' : 'Cần bổ sung'}
+                    {!hasValidOverallScore
+                      ? 'Chưa đủ dữ liệu'
+                      : overallScoreNum >= 80
+                        ? 'Rất phù hợp'
+                        : overallScoreNum >= 60
+                          ? 'Khá phù hợp'
+                          : 'Cần bổ sung'}
                   </div>
                   <span style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
-                    {overallScoreNum >= 80 ? 'Đáp ứng phần lớn kỹ năng cốt lõi.' : 'Có nền tảng tốt, cần trau dồi thêm một số kỹ năng.'}
+                    {!hasValidOverallScore
+                      ? 'Chưa thể đánh giá do danh mục nghề chưa có trọng số kỹ năng hợp lệ.'
+                      : overallScoreNum >= 80
+                        ? 'Đáp ứng phần lớn kỹ năng cốt lõi.'
+                        : 'Có nền tảng tốt, cần trau dồi thêm một số kỹ năng.'}
                   </span>
 
                   {previousScore && (
@@ -396,6 +422,11 @@ export function AnalysisResultPage() {
                               <div>
                                 <strong>{text(job.jobPositionName)}</strong>
                                 <span style={{ display: 'block', fontSize: '0.74rem', color: 'var(--muted)' }}>{text(job.jobPositionCode)}</span>
+                                {job.scoreExplanation && (
+                                  <span style={{ display: 'block', fontSize: '0.72rem', color: job.hasCriticalRequiredGap ? '#B45309' : 'var(--muted)', marginTop: 2 }}>
+                                    {text(job.scoreExplanation)}
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </td>
@@ -435,11 +466,15 @@ export function AnalysisResultPage() {
             {radarJobs.length >= 3 && <RadarSupport data={radarJobs} />}
           </section>
 
-          {/* Section 3: AI Recommendations */}
+          {/* Section 3: Recommendations */}
           <section className="saas-card" style={{ padding: '28px', marginBottom: 24 }}>
-            <p className="eyebrow">KHUYẾN NGHỊ NGHỀ TỪ AI</p>
+            <p className="eyebrow">{hasBackendRanking ? 'ĐỊNH HƯỚNG NGHỀ NGHIỆP' : 'KHUYẾN NGHỊ NGHỀ TỪ AI'}</p>
             <h2>Gợi ý phát triển sự nghiệp</h2>
-            <p className="muted">AI đánh giá tổng hợp về kinh nghiệm, thế mạnh và các bước đi tiếp theo cho bạn.</p>
+            <p className="muted">
+              {hasBackendRanking
+                ? 'Thứ tự, điểm phù hợp và kỹ năng cần bổ sung được đồng bộ trực tiếp từ hệ thống chấm điểm Backend.'
+                : 'AI đánh giá tổng hợp về kinh nghiệm, thế mạnh và các bước đi tiếp theo cho bạn.'}
+            </p>
 
             {jobs.length ? (
               <div className="recommendation-grid" style={{ marginTop: 18 }}>
@@ -450,7 +485,7 @@ export function AnalysisResultPage() {
                         Khuyến nghị #{index + 1}
                       </span>
                       <span style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--primary)' }}>
-                        {job.fitScore ?? '—'}<small style={{ fontSize: '0.68rem', color: 'var(--muted)' }}>/100 (AI)</small>
+                        {job.fitScore ?? '—'}<small style={{ fontSize: '0.68rem', color: 'var(--muted)' }}>{hasBackendRanking ? '/100 (Backend)' : '/100 (AI)'}</small>
                       </span>
                     </div>
 
@@ -485,7 +520,7 @@ export function AnalysisResultPage() {
 
               {/* Filter Tabs */}
               <div className="tab-pills" style={{ margin: 0 }}>
-                {['ALL', 'Advanced', 'Intermediate', 'Beginner'].map((filterKey) => (
+                {skillFilterOptions.map((filterKey) => (
                   <button
                     key={filterKey}
                     type="button"
@@ -493,7 +528,15 @@ export function AnalysisResultPage() {
                     style={{ fontSize: '0.78rem', padding: '6px 14px' }}
                     onClick={() => setSkillFilter(filterKey)}
                   >
-                    {filterKey === 'ALL' ? `Tất cả (${skills.length})` : filterKey === 'Advanced' ? 'Nâng cao' : filterKey === 'Intermediate' ? 'Trung cấp' : 'Cơ bản'}
+                    {filterKey === 'ALL'
+                      ? `Tất cả (${skills.length})`
+                      : filterKey === 'Advanced'
+                        ? 'Nâng cao'
+                        : filterKey === 'Intermediate'
+                          ? 'Trung cấp'
+                          : filterKey === 'Beginner'
+                            ? 'Cơ bản'
+                            : 'Chưa đánh giá'}
                   </button>
                 ))}
               </div>
@@ -503,11 +546,12 @@ export function AnalysisResultPage() {
               <div className="skill-grid" style={{ marginTop: 18 }}>
                 {filteredSkills.map((skill, index) => {
                   const levelClass = skill.level === 'Advanced' ? 'advanced' : skill.level === 'Intermediate' ? 'intermediate' : ''
+                  const levelLabel = skill.level === 'NotAssessed' || skill.level === 'Unknown' ? 'Chưa đánh giá' : text(skill.level)
                   return (
                     <article className="saas-card" style={{ padding: 18, background: '#fff', border: '1px solid var(--line)' }} key={`${skill.skillCode}-${index}`}>
                       <div className="skill-heading">
                         <strong style={{ fontSize: '0.98rem' }}>{text(skill.name)}</strong>
-                        <span className={`skill-level ${levelClass}`} style={{ fontSize: '0.72rem' }}>{text(skill.level)}</span>
+                        <span className={`skill-level ${levelClass}`} style={{ fontSize: '0.72rem' }}>{levelLabel}</span>
                       </div>
                       <small style={{ color: 'var(--muted)', display: 'block', margin: '4px 0 10px' }}>{text(skill.skillCode)}</small>
                       {skill.evidenceVerified === false ? (
@@ -516,7 +560,7 @@ export function AnalysisResultPage() {
                         </span>
                       ) : (
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.72rem', color: '#059669', fontWeight: 700, margin: '4px 0 8px' }}>
-                          <CheckCircleIcon size={12} /> Đã xác thực từ CV
+                          <CheckCircleIcon size={12} /> {skill.evidenceType === 'Mentioned' ? 'Được đề cập trong CV' : 'Có bằng chứng trong CV'}
                         </div>
                       )}
                       <p className="evidence" style={{ margin: '8px 0 0', paddingLeft: 10, borderLeft: '3px solid var(--primary)', fontSize: '0.8rem', color: '#475569', fontStyle: 'italic' }}>

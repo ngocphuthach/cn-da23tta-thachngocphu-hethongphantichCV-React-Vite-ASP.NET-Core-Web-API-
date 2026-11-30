@@ -108,6 +108,8 @@ builder.Services.AddHttpClient<AiServiceClient>((serviceProvider, client) =>
 });
 builder.Services.AddSingleton<CvUploadValidator>();
 builder.Services.AddSingleton<CvFileStorage>();
+builder.Services.AddSingleton<CareerScoringService>();
+builder.Services.AddSingleton<JobMatchScoringService>();
 builder.Services.AddScoped<CvAnalysisService>();
 builder.Services.AddScoped<CareerCatalogSnapshotReader>();
 builder.Services.AddScoped<CatalogAdminService>();

@@ -98,4 +98,25 @@ mssql-data/
 
 # ---- Log tam khi chay/chay thu ----
 *.log
+
+# ---- Test recordings, coverage & temp files ----
+*.mp4
+*.webm
+coverage/
+*.tmp
+*.temp
+
+# ---- Local database & storage ----
+*.mdf
+*.ldf
+*.ndf
+*.db
+*.sqlite
+*.sqlite3
+backend/storage/
+storage/
+
+# ---- Keys / Certificates ----
+*.pem
+*.key
 logs/

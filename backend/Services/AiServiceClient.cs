@@ -96,6 +96,8 @@ public sealed class AiServiceClient(HttpClient httpClient, IOptions<AiServiceOpt
     {
         var startedTimestamp = Stopwatch.GetTimestamp();
         request.Headers.TryAddWithoutValidation("X-Internal-Key", _options.InternalApiKey);
+        var correlationId = Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("N")[..16];
+        request.Headers.TryAddWithoutValidation("X-Correlation-Id", correlationId);
 
         HttpResponseMessage response;
         try
@@ -113,16 +115,18 @@ public sealed class AiServiceClient(HttpClient httpClient, IOptions<AiServiceOpt
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             throw new AiServiceUnavailableException(
-                null, Stopwatch.GetElapsedTime(startedTimestamp).TotalMilliseconds, isTimeout: true);
+                504, Stopwatch.GetElapsedTime(startedTimestamp).TotalMilliseconds, isTimeout: true);
         }
 
         using (response)
         {
             if (!response.IsSuccessStatusCode)
             {
+                var statusCode = (int)response.StatusCode;
                 throw new AiServiceUnavailableException(
-                    (int)response.StatusCode,
-                    Stopwatch.GetElapsedTime(startedTimestamp).TotalMilliseconds);
+                    statusCode,
+                    Stopwatch.GetElapsedTime(startedTimestamp).TotalMilliseconds,
+                    isTimeout: statusCode is 504 or 408);
             }
 
             await using var responseStream = await response.Content.ReadAsStreamAsync(cancellationToken);
