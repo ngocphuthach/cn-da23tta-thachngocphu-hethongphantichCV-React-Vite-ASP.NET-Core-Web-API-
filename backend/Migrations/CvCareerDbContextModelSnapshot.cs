@@ -73,6 +73,106 @@ namespace CvAdvisor.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CvAdvisor.Api.Models.Entities.AlternativeSkillGroup", b =>
+                {
+                    b.Property<int>("GroupId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("GroupId"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(60)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("GroupId");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("UX_AlternativeSkillGroups_Code");
+
+                    b.ToTable("AlternativeSkillGroups", (string)null);
+                });
+
+            modelBuilder.Entity("CvAdvisor.Api.Models.Entities.AlternativeSkillGroupMember", b =>
+                {
+                    b.Property<int>("GroupId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SkillId")
+                        .HasColumnType("int");
+
+                    b.HasKey("GroupId", "SkillId");
+
+                    b.HasIndex("SkillId");
+
+                    b.ToTable("AlternativeSkillGroupMembers", (string)null);
+                });
+
+            modelBuilder.Entity("CvAdvisor.Api.Models.Entities.CareerRoadmap", b =>
+                {
+                    b.Property<Guid>("RoadmapId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("CatalogVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("ItemsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("SourceAnalysisId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("TargetJobPositionId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("RoadmapId");
+
+                    b.HasIndex("SourceAnalysisId");
+
+                    b.HasIndex("TargetJobPositionId");
+
+                    b.HasIndex("UserId", "TargetJobPositionId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_CareerRoadmaps_UserId_TargetJobPositionId");
+
+                    b.ToTable("CareerRoadmaps", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CareerRoadmaps_ItemsJson_IsJson", "ISJSON([ItemsJson]) = 1");
+                        });
+                });
+
             modelBuilder.Entity("CvAdvisor.Api.Models.Entities.CatalogRevision", b =>
                 {
                     b.Property<short>("RevisionId")
@@ -247,6 +347,41 @@ namespace CvAdvisor.Api.Migrations
                             t.HasCheckConstraint("CK_CvJobMatches_ResultJson_IsJson", "ISJSON([ResultJson]) = 1");
 
                             t.HasCheckConstraint("CK_CvJobMatches_Score_Range", "[MatchScore] IS NULL OR ([MatchScore] >= 0 AND [MatchScore] <= 100)");
+                        });
+                });
+
+            modelBuilder.Entity("CvAdvisor.Api.Models.Entities.CvQualityAssessment", b =>
+                {
+                    b.Property<Guid>("AssessmentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<Guid>("CvId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ResultJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("RubricVersion")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(80)");
+
+                    b.HasKey("AssessmentId");
+
+                    b.HasIndex("CvId", "CreatedAt")
+                        .HasDatabaseName("IX_CvQualityAssessments_CvId_CreatedAt");
+
+                    b.ToTable("CvQualityAssessments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CvQualityAssessments_ResultJson_IsJson", "ISJSON([ResultJson]) = 1");
                         });
                 });
 
@@ -1275,6 +1410,51 @@ namespace CvAdvisor.Api.Migrations
                     b.Navigation("Actor");
                 });
 
+            modelBuilder.Entity("CvAdvisor.Api.Models.Entities.AlternativeSkillGroupMember", b =>
+                {
+                    b.HasOne("CvAdvisor.Api.Models.Entities.AlternativeSkillGroup", "Group")
+                        .WithMany("Members")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CvAdvisor.Api.Models.Entities.Skill", "Skill")
+                        .WithMany()
+                        .HasForeignKey("SkillId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Group");
+
+                    b.Navigation("Skill");
+                });
+
+            modelBuilder.Entity("CvAdvisor.Api.Models.Entities.CareerRoadmap", b =>
+                {
+                    b.HasOne("CvAdvisor.Api.Models.Entities.CvAnalysis", "SourceAnalysis")
+                        .WithMany()
+                        .HasForeignKey("SourceAnalysisId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("CvAdvisor.Api.Models.Entities.JobPosition", "TargetJobPosition")
+                        .WithMany()
+                        .HasForeignKey("TargetJobPositionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CvAdvisor.Api.Models.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SourceAnalysis");
+
+                    b.Navigation("TargetJobPosition");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("CvAdvisor.Api.Models.Entities.Cv", b =>
                 {
                     b.HasOne("CvAdvisor.Api.Models.Entities.User", "User")
@@ -1301,6 +1481,17 @@ namespace CvAdvisor.Api.Migrations
                 {
                     b.HasOne("CvAdvisor.Api.Models.Entities.Cv", "Cv")
                         .WithMany()
+                        .HasForeignKey("CvId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Cv");
+                });
+
+            modelBuilder.Entity("CvAdvisor.Api.Models.Entities.CvQualityAssessment", b =>
+                {
+                    b.HasOne("CvAdvisor.Api.Models.Entities.Cv", "Cv")
+                        .WithMany("QualityAssessments")
                         .HasForeignKey("CvId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1338,9 +1529,16 @@ namespace CvAdvisor.Api.Migrations
                     b.Navigation("Skill");
                 });
 
+            modelBuilder.Entity("CvAdvisor.Api.Models.Entities.AlternativeSkillGroup", b =>
+                {
+                    b.Navigation("Members");
+                });
+
             modelBuilder.Entity("CvAdvisor.Api.Models.Entities.Cv", b =>
                 {
                     b.Navigation("Analyses");
+
+                    b.Navigation("QualityAssessments");
                 });
 
             modelBuilder.Entity("CvAdvisor.Api.Models.Entities.Employer", b =>

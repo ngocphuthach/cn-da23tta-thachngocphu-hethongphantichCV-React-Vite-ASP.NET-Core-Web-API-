@@ -70,6 +70,7 @@ public sealed class EmployerJobService(CvCareerDbContext db)
             CreatedAt = DateTime.UtcNow,
         };
         db.Employers.Add(item);
+        await db.SaveChangesAsync(ct);
         AddAudit(actorId, "Create", "Employer", item.EmployerId.ToString(), null,
             new { item.Name, item.WebsiteUrl, item.CareersUrl, item.IsActive });
         await db.SaveChangesAsync(ct);
@@ -125,6 +126,7 @@ public sealed class EmployerJobService(CvCareerDbContext db)
             CreatedAt = DateTime.UtcNow,
         };
         db.EmployerJobPostings.Add(item);
+        await db.SaveChangesAsync(ct);
         AddAudit(actorId, "Create", "EmployerJobPosting", item.EmployerJobPostingId.ToString(), null, AuditValue(item));
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

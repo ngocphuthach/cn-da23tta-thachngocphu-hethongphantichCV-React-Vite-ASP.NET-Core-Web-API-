@@ -45,9 +45,9 @@ function ScoreGauge({ score }) {
   const circumference = 2 * Math.PI * 50
   const label = valid ? `${numeric} trên 100` : 'Chưa có điểm'
 
-  let strokeColor = '#2B50F5'
+  let strokeColor = '#146b57'
   if (bounded >= 80) strokeColor = '#059669'
-  else if (bounded >= 60) strokeColor = '#2B50F5'
+  else if (bounded >= 60) strokeColor = '#146b57'
   else strokeColor = '#D97706'
 
   return (
@@ -104,14 +104,14 @@ function RadarSupport({ data }) {
         <ResponsiveContainer width="100%" height="100%">
           <RadarChart data={data} outerRadius="70%">
             <PolarGrid stroke="#CBD5E1" strokeDasharray="3 3" />
-            <PolarAngleAxis dataKey="jobPositionName" tick={{ fill: '#0B1B3A', fontSize: 11, fontWeight: 600 }} />
+            <PolarAngleAxis dataKey="jobPositionName" tick={{ fill: '#17372f', fontSize: 11, fontWeight: 600 }} />
             <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fill: '#64748B', fontSize: 10 }} />
             <Radar
               dataKey="backendFitScore"
               name="Mức khớp kỹ năng"
-              stroke="#2B50F5"
+              stroke="#146b57"
               strokeWidth={2}
-              fill="#2B50F5"
+              fill="#146b57"
               fillOpacity={0.25}
               isAnimationActive={!reduceMotion}
               animationDuration={800}
@@ -133,8 +133,23 @@ export function AnalysisResultPage() {
   const [analysis, setAnalysis] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [pdfBusy, setPdfBusy] = useState(false)
+  const [pdfError, setPdfError] = useState('')
   const [previousScore, setPreviousScore] = useState(null)
   const [skillFilter, setSkillFilter] = useState('ALL') // 'ALL' | 'Advanced' | 'Intermediate' | 'Beginner'
+
+  async function downloadPdf() {
+    if (pdfBusy) return
+    setPdfBusy(true)
+    setPdfError('')
+    try {
+      await cvService.downloadPdf(token, analysisId)
+    } catch (requestError) {
+      setPdfError(getFriendlyError(requestError))
+    } finally {
+      setPdfBusy(false)
+    }
+  }
 
   useEffect(() => {
     let active = true
@@ -259,9 +274,9 @@ export function AnalysisResultPage() {
             <ClockIcon size={14} /> Hoàn tất: {analysis?.completedAt ? new Date(analysis.completedAt).toLocaleString('vi-VN') : ''}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          {analysis?.status === 'Completed' && <button className="button button-primary no-print" type="button" onClick={() => window.print()}>
-            <span aria-hidden="true">⇩</span> In / lưu PDF
+        <div className="no-print" style={{ display: 'flex', gap: 10 }}>
+          {analysis?.status === 'Completed' && <button className="button button-primary no-print" type="button" onClick={downloadPdf} disabled={pdfBusy}>
+            <span aria-hidden="true">⇩</span> {pdfBusy ? 'Đang tạo PDF…' : 'Tải PDF'}
           </button>}
           <Link className="button button-quiet" to="/cvs">
             CV của tôi
@@ -271,6 +286,8 @@ export function AnalysisResultPage() {
           </Link>
         </div>
       </section>
+
+      {pdfError && <div className="notice error no-print" role="alert">{pdfError}</div>}
 
       {analysis?.status === 'Failed' && (
         <div className="notice error" role="alert">
@@ -367,7 +384,7 @@ export function AnalysisResultPage() {
                   </div>
                 </div>
 
-                <div style={{ marginTop: 18, padding: '16px', background: 'rgba(238, 242, 255, 0.6)', border: '1px solid #C7D2FE', borderRadius: 14 }}>
+                <div style={{ marginTop: 18, padding: '16px', background: 'rgba(231, 244, 233, 0.72)', border: '1px solid #b9e6cb', borderRadius: 14 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6, color: 'var(--primary)', fontWeight: 700, fontSize: '0.85rem' }}>
                     <SparklesIcon size={16} /> Nhận định tổng quan từ AI
                   </div>
@@ -442,7 +459,7 @@ export function AnalysisResultPage() {
                                     height: '100%',
                                     display: 'block',
                                     borderRadius: 'inherit',
-                                    background: index === 0 ? 'linear-gradient(90deg, #2B50F5, #00D2FF)' : 'var(--primary)',
+                                    background: index === 0 ? 'linear-gradient(90deg, #146b57, #84B746)' : 'var(--primary)',
                                     transformOrigin: 'left',
                                     animation: 'cc-rank-grow 1s ease-out both',
                                   }}

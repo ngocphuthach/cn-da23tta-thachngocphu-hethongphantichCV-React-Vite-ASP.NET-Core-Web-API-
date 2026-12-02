@@ -64,11 +64,13 @@ services:
       AiService__BaseUrl: http://ai-service:8000/
       AiService__InternalApiKey: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in the root .env file}
       Storage__CvRoot: /app/storage
+      DataProtection__KeysPath: /app/dataprotection-keys
       Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGIN-}
     ports:
       - "127.0.0.1:5000:8080"
     volumes:
       - cv-files:/app/storage
+      - dp-keys:/app/dataprotection-keys
     depends_on:
       sqlserver:
         condition: service_healthy
@@ -115,3 +117,5 @@ volumes:
     name: cvadvisor-mssql-data
   cv-files:
     name: cvadvisor-cv-files
+  dp-keys:
+    name: cvadvisor-dataprotection-keys

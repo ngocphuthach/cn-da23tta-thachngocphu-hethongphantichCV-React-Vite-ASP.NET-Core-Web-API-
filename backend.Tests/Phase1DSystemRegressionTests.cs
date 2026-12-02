@@ -466,7 +466,7 @@ public sealed class Phase1DSystemRegressionTests
             db.CVAnalyses.Add(legacyV1);
             await db.SaveChangesAsync();
 
-            var analysesController = new CvAnalysesController(db, analysisService)
+            var analysesController = new CvAnalysesController(db, analysisService, new CareerReportPdfGenerator())
             {
                 ControllerContext = new ControllerContext
                 {

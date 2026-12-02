@@ -31,7 +31,7 @@ export function AuthForm({ mode }) {
       } else {
         const result = await authService.login({ email: form.email, password: form.password })
         acceptLogin(result)
-        navigate(location.state?.from?.pathname || '/cvs', { replace: true })
+        navigate(location.state?.from?.pathname || '/workspace', { replace: true })
       }
     } catch (requestError) {
       setError(getFriendlyError(requestError, 'auth'))

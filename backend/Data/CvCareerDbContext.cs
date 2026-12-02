@@ -27,6 +27,14 @@ public sealed class CvCareerDbContext(DbContextOptions<CvCareerDbContext> option
 
     public DbSet<CvJobMatch> CvJobMatches => Set<CvJobMatch>();
 
+    public DbSet<CvQualityAssessment> CvQualityAssessments => Set<CvQualityAssessment>();
+
+    public DbSet<CareerRoadmap> CareerRoadmaps => Set<CareerRoadmap>();
+
+    public DbSet<AlternativeSkillGroup> AlternativeSkillGroups => Set<AlternativeSkillGroup>();
+
+    public DbSet<AlternativeSkillGroupMember> AlternativeSkillGroupMembers => Set<AlternativeSkillGroupMember>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -40,6 +48,9 @@ public sealed class CvCareerDbContext(DbContextOptions<CvCareerDbContext> option
         ConfigureCatalogAdministration(modelBuilder);
         ConfigureEmployerJobs(modelBuilder);
         ConfigureCvJobMatches(modelBuilder);
+        ConfigureCvQualityAssessments(modelBuilder);
+        ConfigureCareerRoadmaps(modelBuilder);
+        ConfigureAlternativeSkillGroups(modelBuilder);
 
         modelBuilder.Entity<Skill>().HasData(CatalogSeedData.Skills);
         modelBuilder.Entity<JobPosition>().HasData(CatalogSeedData.JobPositions);
@@ -135,6 +146,64 @@ public sealed class CvCareerDbContext(DbContextOptions<CvCareerDbContext> option
             .WithMany()
             .HasForeignKey(link => link.SkillId)
             .OnDelete(DeleteBehavior.NoAction);
+    }
+
+    private static void ConfigureCvQualityAssessments(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<CvQualityAssessment>();
+        entity.ToTable("CvQualityAssessments", table => table.HasCheckConstraint(
+            "CK_CvQualityAssessments_ResultJson_IsJson", "ISJSON([ResultJson]) = 1"));
+        entity.HasKey(item => item.AssessmentId);
+        entity.Property(item => item.RubricVersion).HasMaxLength(80).IsUnicode(false).IsRequired();
+        entity.Property(item => item.ResultJson).HasColumnType("nvarchar(max)").IsRequired();
+        entity.Property(item => item.CreatedAt).HasColumnType("datetime2")
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+        entity.HasIndex(item => new { item.CvId, item.CreatedAt })
+            .HasDatabaseName("IX_CvQualityAssessments_CvId_CreatedAt");
+        entity.HasOne(item => item.Cv).WithMany(cv => cv.QualityAssessments)
+            .HasForeignKey(item => item.CvId).OnDelete(DeleteBehavior.Cascade);
+    }
+
+    private static void ConfigureAlternativeSkillGroups(ModelBuilder modelBuilder)
+    {
+        var group = modelBuilder.Entity<AlternativeSkillGroup>();
+        group.ToTable("AlternativeSkillGroups");
+        group.HasKey(item => item.GroupId);
+        group.Property(item => item.GroupId).UseIdentityColumn();
+        group.Property(item => item.Code).HasMaxLength(60).IsUnicode(false).IsRequired();
+        group.HasIndex(item => item.Code).IsUnique().HasDatabaseName("UX_AlternativeSkillGroups_Code");
+        group.Property(item => item.Name).HasMaxLength(120).IsRequired();
+        group.Property(item => item.Description).HasMaxLength(500);
+        group.Property(item => item.IsActive).HasDefaultValue(true);
+
+        var member = modelBuilder.Entity<AlternativeSkillGroupMember>();
+        member.ToTable("AlternativeSkillGroupMembers");
+        member.HasKey(item => new { item.GroupId, item.SkillId });
+        member.HasOne(item => item.Group).WithMany(value => value.Members)
+            .HasForeignKey(item => item.GroupId).OnDelete(DeleteBehavior.Cascade);
+        member.HasOne(item => item.Skill).WithMany()
+            .HasForeignKey(item => item.SkillId).OnDelete(DeleteBehavior.Cascade);
+    }
+
+    private static void ConfigureCareerRoadmaps(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<CareerRoadmap>();
+        entity.ToTable("CareerRoadmaps", table => table.HasCheckConstraint(
+            "CK_CareerRoadmaps_ItemsJson_IsJson", "ISJSON([ItemsJson]) = 1"));
+        entity.HasKey(item => item.RoadmapId);
+        entity.Property(item => item.ItemsJson).HasColumnType("nvarchar(max)").IsRequired();
+        entity.Property(item => item.CreatedAt).HasColumnType("datetime2")
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+        entity.Property(item => item.UpdatedAt).HasColumnType("datetime2")
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+        entity.HasIndex(item => new { item.UserId, item.TargetJobPositionId })
+            .IsUnique().HasDatabaseName("UX_CareerRoadmaps_UserId_TargetJobPositionId");
+        entity.HasOne(item => item.User).WithMany().HasForeignKey(item => item.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        entity.HasOne(item => item.TargetJobPosition).WithMany()
+            .HasForeignKey(item => item.TargetJobPositionId).OnDelete(DeleteBehavior.NoAction);
+        entity.HasOne(item => item.SourceAnalysis).WithMany()
+            .HasForeignKey(item => item.SourceAnalysisId).OnDelete(DeleteBehavior.NoAction);
     }
 
     private static void ConfigureCatalogAdministration(ModelBuilder modelBuilder)

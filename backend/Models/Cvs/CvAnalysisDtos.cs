@@ -11,7 +11,8 @@ public sealed record CvAnalysisListDto(
     decimal? OverallScore,
     string? BestJobPositionCode,
     string? AlgorithmVersion = null,
-    long? CatalogVersion = null);
+    long? CatalogVersion = null,
+    string? CvTitle = null);
 
 public sealed record CvAnalysisDetailDto(
     Guid AnalysisId,

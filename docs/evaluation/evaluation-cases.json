@@ -1,0 +1,979 @@
+{
+  "description": "50 synthetic targeted snippets, labeled for candidate skills only; not full CVs, not independent real-world benchmark.",
+  "cases": [
+    {
+      "id": "S01-1",
+      "cv": "Xây dựng API bằng C# và ASP.NET Core; lưu dữ liệu trên SQL Server.",
+      "candidateTerms": {
+        "csharp": [
+          "C#"
+        ],
+        "aspnet-core": [
+          "ASP.NET Core"
+        ],
+        "sql-server": [
+          "SQL Server"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "csharp",
+        "aspnet-core",
+        "sql-server"
+      ],
+      "scenario": "applied"
+    },
+    {
+      "id": "S01-2",
+      "cv": "Kỹ năng: C#, SQL Server. Dự định học ASP.NET Core.",
+      "candidateTerms": {
+        "csharp": [
+          "C#"
+        ],
+        "aspnet-core": [
+          "ASP.NET Core"
+        ],
+        "sql-server": [
+          "SQL Server"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "csharp",
+        "sql-server"
+      ],
+      "scenario": "mention-or-planned"
+    },
+    {
+      "id": "S01-3",
+      "cv": "Chưa có kinh nghiệm C# hay ASP.NET Core; đã truy vấn SQL Server.",
+      "candidateTerms": {
+        "csharp": [
+          "C#"
+        ],
+        "aspnet-core": [
+          "ASP.NET Core"
+        ],
+        "sql-server": [
+          "SQL Server"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "sql-server"
+      ],
+      "scenario": "negation"
+    },
+    {
+      "id": "S01-4",
+      "cv": "Đồng nghiệp phụ trách C# và SQL Server. Tôi thiết kế API bằng ASP.NET Core.",
+      "candidateTerms": {
+        "csharp": [
+          "C#"
+        ],
+        "aspnet-core": [
+          "ASP.NET Core"
+        ],
+        "sql-server": [
+          "SQL Server"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "aspnet-core"
+      ],
+      "scenario": "third-party"
+    },
+    {
+      "id": "S01-5",
+      "cv": "Đang tìm hiểu C#; chưa sử dụng SQL Server hoặc ASP.NET Core.",
+      "candidateTerms": {
+        "csharp": [
+          "C#"
+        ],
+        "aspnet-core": [
+          "ASP.NET Core"
+        ],
+        "sql-server": [
+          "SQL Server"
+        ]
+      },
+      "expectedVerifiedSkills": [],
+      "scenario": "none"
+    },
+    {
+      "id": "S02-1",
+      "cv": "Developed React web components using JavaScript.",
+      "candidateTerms": {
+        "javascript": [
+          "JavaScript"
+        ],
+        "react": [
+          "React",
+          "React.js"
+        ],
+        "react-native": [
+          "React Native"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "react",
+        "javascript"
+      ],
+      "scenario": "applied"
+    },
+    {
+      "id": "S02-2",
+      "cv": "Built a React Native mobile application with JavaScript.",
+      "candidateTerms": {
+        "javascript": [
+          "JavaScript"
+        ],
+        "react": [
+          "React",
+          "React.js"
+        ],
+        "react-native": [
+          "React Native"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "react-native",
+        "javascript"
+      ],
+      "scenario": "mention-or-planned"
+    },
+    {
+      "id": "S02-3",
+      "cv": "Chỉ biết JavaScript; chưa dùng React hay React Native.",
+      "candidateTerms": {
+        "javascript": [
+          "JavaScript"
+        ],
+        "react": [
+          "React",
+          "React.js"
+        ],
+        "react-native": [
+          "React Native"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "javascript"
+      ],
+      "scenario": "negation"
+    },
+    {
+      "id": "S02-4",
+      "cv": "Dự định học React Native. Hiện đã xây dựng giao diện React.",
+      "candidateTerms": {
+        "javascript": [
+          "JavaScript"
+        ],
+        "react": [
+          "React",
+          "React.js"
+        ],
+        "react-native": [
+          "React Native"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "react"
+      ],
+      "scenario": "third-party"
+    },
+    {
+      "id": "S02-5",
+      "cv": "Team used React; I did documentation only. No JavaScript or React Native experience.",
+      "candidateTerms": {
+        "javascript": [
+          "JavaScript"
+        ],
+        "react": [
+          "React",
+          "React.js"
+        ],
+        "react-native": [
+          "React Native"
+        ]
+      },
+      "expectedVerifiedSkills": [],
+      "scenario": "none"
+    },
+    {
+      "id": "S03-1",
+      "cv": "Cleaned data in Python with Pandas and queried SQL.",
+      "candidateTerms": {
+        "python": [
+          "Python"
+        ],
+        "sql": [
+          "SQL"
+        ],
+        "pandas": [
+          "Pandas"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "python",
+        "pandas",
+        "sql"
+      ],
+      "scenario": "applied"
+    },
+    {
+      "id": "S03-2",
+      "cv": "Kỹ năng: SQL, Python. Chưa sử dụng Pandas.",
+      "candidateTerms": {
+        "python": [
+          "Python"
+        ],
+        "sql": [
+          "SQL"
+        ],
+        "pandas": [
+          "Pandas"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "sql",
+        "python"
+      ],
+      "scenario": "mention-or-planned"
+    },
+    {
+      "id": "S03-3",
+      "cv": "Sẽ học Python và Pandas; hiện có kinh nghiệm SQL.",
+      "candidateTerms": {
+        "python": [
+          "Python"
+        ],
+        "sql": [
+          "SQL"
+        ],
+        "pandas": [
+          "Pandas"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "sql"
+      ],
+      "scenario": "negation"
+    },
+    {
+      "id": "S03-4",
+      "cv": "Tôi làm sạch dữ liệu bằng Pandas; đồng đội viết Python và SQL.",
+      "candidateTerms": {
+        "python": [
+          "Python"
+        ],
+        "sql": [
+          "SQL"
+        ],
+        "pandas": [
+          "Pandas"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "pandas"
+      ],
+      "scenario": "third-party"
+    },
+    {
+      "id": "S03-5",
+      "cv": "No experience with Python, SQL or Pandas.",
+      "candidateTerms": {
+        "python": [
+          "Python"
+        ],
+        "sql": [
+          "SQL"
+        ],
+        "pandas": [
+          "Pandas"
+        ]
+      },
+      "expectedVerifiedSkills": [],
+      "scenario": "none"
+    },
+    {
+      "id": "S04-1",
+      "cv": "Deployed Docker services on Linux and operated Kubernetes workloads.",
+      "candidateTerms": {
+        "docker": [
+          "Docker"
+        ],
+        "kubernetes": [
+          "Kubernetes"
+        ],
+        "linux": [
+          "Linux"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "docker",
+        "kubernetes",
+        "linux"
+      ],
+      "scenario": "applied"
+    },
+    {
+      "id": "S04-2",
+      "cv": "Kỹ năng Docker và Linux. Dự định học Kubernetes.",
+      "candidateTerms": {
+        "docker": [
+          "Docker"
+        ],
+        "kubernetes": [
+          "Kubernetes"
+        ],
+        "linux": [
+          "Linux"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "docker",
+        "linux"
+      ],
+      "scenario": "mention-or-planned"
+    },
+    {
+      "id": "S04-3",
+      "cv": "Chưa dùng Docker; đã vận hành Linux. Không có kinh nghiệm Kubernetes.",
+      "candidateTerms": {
+        "docker": [
+          "Docker"
+        ],
+        "kubernetes": [
+          "Kubernetes"
+        ],
+        "linux": [
+          "Linux"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "linux"
+      ],
+      "scenario": "negation"
+    },
+    {
+      "id": "S04-4",
+      "cv": "Tôi triển khai Docker; đồng nghiệp quản lý Kubernetes và Linux.",
+      "candidateTerms": {
+        "docker": [
+          "Docker"
+        ],
+        "kubernetes": [
+          "Kubernetes"
+        ],
+        "linux": [
+          "Linux"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "docker"
+      ],
+      "scenario": "third-party"
+    },
+    {
+      "id": "S04-5",
+      "cv": "Interested in learning Docker, Kubernetes and Linux.",
+      "candidateTerms": {
+        "docker": [
+          "Docker"
+        ],
+        "kubernetes": [
+          "Kubernetes"
+        ],
+        "linux": [
+          "Linux"
+        ]
+      },
+      "expectedVerifiedSkills": [],
+      "scenario": "none"
+    },
+    {
+      "id": "S05-1",
+      "cv": "Built REST APIs, versioned source with Git and performed API Testing.",
+      "candidateTerms": {
+        "git": [
+          "Git"
+        ],
+        "rest-api": [
+          "REST API",
+          "REST APIs"
+        ],
+        "api-testing": [
+          "API Testing"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "rest-api",
+        "git",
+        "api-testing"
+      ],
+      "scenario": "applied"
+    },
+    {
+      "id": "S05-2",
+      "cv": "Kỹ năng Git, REST API. Chưa thực hiện API Testing.",
+      "candidateTerms": {
+        "git": [
+          "Git"
+        ],
+        "rest-api": [
+          "REST API",
+          "REST APIs"
+        ],
+        "api-testing": [
+          "API Testing"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "git",
+        "rest-api"
+      ],
+      "scenario": "mention-or-planned"
+    },
+    {
+      "id": "S05-3",
+      "cv": "Đã dùng Git. Dự định học REST API và API Testing.",
+      "candidateTerms": {
+        "git": [
+          "Git"
+        ],
+        "rest-api": [
+          "REST API",
+          "REST APIs"
+        ],
+        "api-testing": [
+          "API Testing"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "git"
+      ],
+      "scenario": "negation"
+    },
+    {
+      "id": "S05-4",
+      "cv": "Đồng nghiệp quản lý Git; tôi phụ trách API Testing. Không viết REST API.",
+      "candidateTerms": {
+        "git": [
+          "Git"
+        ],
+        "rest-api": [
+          "REST API",
+          "REST APIs"
+        ],
+        "api-testing": [
+          "API Testing"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "api-testing"
+      ],
+      "scenario": "third-party"
+    },
+    {
+      "id": "S05-5",
+      "cv": "No experience in Git, REST API or API Testing.",
+      "candidateTerms": {
+        "git": [
+          "Git"
+        ],
+        "rest-api": [
+          "REST API",
+          "REST APIs"
+        ],
+        "api-testing": [
+          "API Testing"
+        ]
+      },
+      "expectedVerifiedSkills": [],
+      "scenario": "none"
+    },
+    {
+      "id": "S06-1",
+      "cv": "Built Android screens using Kotlin, Android SDK and Jetpack Compose.",
+      "candidateTerms": {
+        "kotlin": [
+          "Kotlin"
+        ],
+        "android-sdk": [
+          "Android SDK"
+        ],
+        "jetpack-compose": [
+          "Jetpack Compose"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "kotlin",
+        "android-sdk",
+        "jetpack-compose"
+      ],
+      "scenario": "applied"
+    },
+    {
+      "id": "S06-2",
+      "cv": "Kỹ năng Kotlin và Android SDK; sẽ học Jetpack Compose.",
+      "candidateTerms": {
+        "kotlin": [
+          "Kotlin"
+        ],
+        "android-sdk": [
+          "Android SDK"
+        ],
+        "jetpack-compose": [
+          "Jetpack Compose"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "kotlin",
+        "android-sdk"
+      ],
+      "scenario": "mention-or-planned"
+    },
+    {
+      "id": "S06-3",
+      "cv": "Tôi dùng Kotlin; chưa dùng Android SDK hay Jetpack Compose.",
+      "candidateTerms": {
+        "kotlin": [
+          "Kotlin"
+        ],
+        "android-sdk": [
+          "Android SDK"
+        ],
+        "jetpack-compose": [
+          "Jetpack Compose"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "kotlin"
+      ],
+      "scenario": "negation"
+    },
+    {
+      "id": "S06-4",
+      "cv": "Đồng nghiệp viết Kotlin; tôi đã làm giao diện bằng Jetpack Compose. Chưa sử dụng Android SDK.",
+      "candidateTerms": {
+        "kotlin": [
+          "Kotlin"
+        ],
+        "android-sdk": [
+          "Android SDK"
+        ],
+        "jetpack-compose": [
+          "Jetpack Compose"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "jetpack-compose"
+      ],
+      "scenario": "third-party"
+    },
+    {
+      "id": "S06-5",
+      "cv": "Planning to learn Kotlin, Android SDK and Jetpack Compose.",
+      "candidateTerms": {
+        "kotlin": [
+          "Kotlin"
+        ],
+        "android-sdk": [
+          "Android SDK"
+        ],
+        "jetpack-compose": [
+          "Jetpack Compose"
+        ]
+      },
+      "expectedVerifiedSkills": [],
+      "scenario": "none"
+    },
+    {
+      "id": "S07-1",
+      "cv": "Developed iOS interfaces using Swift, SwiftUI and Xcode.",
+      "candidateTerms": {
+        "swift": [
+          "Swift"
+        ],
+        "swiftui": [
+          "SwiftUI"
+        ],
+        "xcode": [
+          "Xcode"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "swift",
+        "swiftui",
+        "xcode"
+      ],
+      "scenario": "applied"
+    },
+    {
+      "id": "S07-2",
+      "cv": "Kỹ năng Swift, Xcode. Dự định học SwiftUI.",
+      "candidateTerms": {
+        "swift": [
+          "Swift"
+        ],
+        "swiftui": [
+          "SwiftUI"
+        ],
+        "xcode": [
+          "Xcode"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "swift",
+        "xcode"
+      ],
+      "scenario": "mention-or-planned"
+    },
+    {
+      "id": "S07-3",
+      "cv": "Chưa học Swift hay SwiftUI; đã sử dụng Xcode để chạy thử ứng dụng.",
+      "candidateTerms": {
+        "swift": [
+          "Swift"
+        ],
+        "swiftui": [
+          "SwiftUI"
+        ],
+        "xcode": [
+          "Xcode"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "xcode"
+      ],
+      "scenario": "negation"
+    },
+    {
+      "id": "S07-4",
+      "cv": "Teammate built SwiftUI screens in Xcode; I used Swift for a separate script.",
+      "candidateTerms": {
+        "swift": [
+          "Swift"
+        ],
+        "swiftui": [
+          "SwiftUI"
+        ],
+        "xcode": [
+          "Xcode"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "swift"
+      ],
+      "scenario": "third-party"
+    },
+    {
+      "id": "S07-5",
+      "cv": "No experience with Swift, SwiftUI or Xcode.",
+      "candidateTerms": {
+        "swift": [
+          "Swift"
+        ],
+        "swiftui": [
+          "SwiftUI"
+        ],
+        "xcode": [
+          "Xcode"
+        ]
+      },
+      "expectedVerifiedSkills": [],
+      "scenario": "none"
+    },
+    {
+      "id": "S08-1",
+      "cv": "Conducted User Research and Prototyping in Figma.",
+      "candidateTerms": {
+        "figma": [
+          "Figma"
+        ],
+        "user-research": [
+          "User Research"
+        ],
+        "prototyping": [
+          "Prototyping"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "figma",
+        "user-research",
+        "prototyping"
+      ],
+      "scenario": "applied"
+    },
+    {
+      "id": "S08-2",
+      "cv": "Kỹ năng Figma và Prototyping; dự định học User Research.",
+      "candidateTerms": {
+        "figma": [
+          "Figma"
+        ],
+        "user-research": [
+          "User Research"
+        ],
+        "prototyping": [
+          "Prototyping"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "figma",
+        "prototyping"
+      ],
+      "scenario": "mention-or-planned"
+    },
+    {
+      "id": "S08-3",
+      "cv": "Tôi thực hiện User Research, chưa dùng Figma hoặc Prototyping.",
+      "candidateTerms": {
+        "figma": [
+          "Figma"
+        ],
+        "user-research": [
+          "User Research"
+        ],
+        "prototyping": [
+          "Prototyping"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "user-research"
+      ],
+      "scenario": "negation"
+    },
+    {
+      "id": "S08-4",
+      "cv": "Đồng nghiệp làm User Research và Prototyping; tôi thiết kế bằng Figma.",
+      "candidateTerms": {
+        "figma": [
+          "Figma"
+        ],
+        "user-research": [
+          "User Research"
+        ],
+        "prototyping": [
+          "Prototyping"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "figma"
+      ],
+      "scenario": "third-party"
+    },
+    {
+      "id": "S08-5",
+      "cv": "Interested in Figma, User Research and Prototyping.",
+      "candidateTerms": {
+        "figma": [
+          "Figma"
+        ],
+        "user-research": [
+          "User Research"
+        ],
+        "prototyping": [
+          "Prototyping"
+        ]
+      },
+      "expectedVerifiedSkills": [],
+      "scenario": "none"
+    },
+    {
+      "id": "S09-1",
+      "cv": "Designed test cases (Test Design) and automated checks with Selenium and Playwright.",
+      "candidateTerms": {
+        "selenium": [
+          "Selenium"
+        ],
+        "playwright": [
+          "Playwright"
+        ],
+        "test-design": [
+          "Test Design"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "test-design",
+        "selenium",
+        "playwright"
+      ],
+      "scenario": "applied"
+    },
+    {
+      "id": "S09-2",
+      "cv": "Kỹ năng Selenium, Test Design. Chưa dùng Playwright.",
+      "candidateTerms": {
+        "selenium": [
+          "Selenium"
+        ],
+        "playwright": [
+          "Playwright"
+        ],
+        "test-design": [
+          "Test Design"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "selenium",
+        "test-design"
+      ],
+      "scenario": "mention-or-planned"
+    },
+    {
+      "id": "S09-3",
+      "cv": "Sẽ học Selenium và Playwright; đã làm Test Design cho dự án.",
+      "candidateTerms": {
+        "selenium": [
+          "Selenium"
+        ],
+        "playwright": [
+          "Playwright"
+        ],
+        "test-design": [
+          "Test Design"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "test-design"
+      ],
+      "scenario": "negation"
+    },
+    {
+      "id": "S09-4",
+      "cv": "Đồng nghiệp sử dụng Selenium; tôi triển khai Playwright. Chưa có kinh nghiệm Test Design.",
+      "candidateTerms": {
+        "selenium": [
+          "Selenium"
+        ],
+        "playwright": [
+          "Playwright"
+        ],
+        "test-design": [
+          "Test Design"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "playwright"
+      ],
+      "scenario": "third-party"
+    },
+    {
+      "id": "S09-5",
+      "cv": "No experience with Selenium, Playwright or Test Design.",
+      "candidateTerms": {
+        "selenium": [
+          "Selenium"
+        ],
+        "playwright": [
+          "Playwright"
+        ],
+        "test-design": [
+          "Test Design"
+        ]
+      },
+      "expectedVerifiedSkills": [],
+      "scenario": "none"
+    },
+    {
+      "id": "S10-1",
+      "cv": "Provisioned AWS resources using Terraform and configured IAM policies.",
+      "candidateTerms": {
+        "aws": [
+          "AWS"
+        ],
+        "terraform": [
+          "Terraform"
+        ],
+        "iam": [
+          "IAM",
+          "Identity and Access Management"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "aws",
+        "terraform",
+        "iam"
+      ],
+      "scenario": "applied"
+    },
+    {
+      "id": "S10-2",
+      "cv": "Kỹ năng AWS, Terraform. Dự định tìm hiểu IAM.",
+      "candidateTerms": {
+        "aws": [
+          "AWS"
+        ],
+        "terraform": [
+          "Terraform"
+        ],
+        "iam": [
+          "IAM",
+          "Identity and Access Management"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "aws",
+        "terraform"
+      ],
+      "scenario": "mention-or-planned"
+    },
+    {
+      "id": "S10-3",
+      "cv": "Chưa dùng Terraform hay AWS; đã thực hiện Identity and Access Management.",
+      "candidateTerms": {
+        "aws": [
+          "AWS"
+        ],
+        "terraform": [
+          "Terraform"
+        ],
+        "iam": [
+          "IAM",
+          "Identity and Access Management"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "iam"
+      ],
+      "scenario": "negation"
+    },
+    {
+      "id": "S10-4",
+      "cv": "Team managed AWS and IAM; I wrote Terraform configurations.",
+      "candidateTerms": {
+        "aws": [
+          "AWS"
+        ],
+        "terraform": [
+          "Terraform"
+        ],
+        "iam": [
+          "IAM",
+          "Identity and Access Management"
+        ]
+      },
+      "expectedVerifiedSkills": [
+        "terraform"
+      ],
+      "scenario": "third-party"
+    },
+    {
+      "id": "S10-5",
+      "cv": "No experience with AWS, Terraform or IAM.",
+      "candidateTerms": {
+        "aws": [
+          "AWS"
+        ],
+        "terraform": [
+          "Terraform"
+        ],
+        "iam": [
+          "IAM",
+          "Identity and Access Management"
+        ]
+      },
+      "expectedVerifiedSkills": [],
+      "scenario": "none"
+    }
+  ]
+}

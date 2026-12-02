@@ -1,4 +1,4 @@
-import { apiRequest } from './apiClient'
+import { apiDownload, apiRequest } from './apiClient'
 
 export const cvService = {
   listCvs: (token) => apiRequest('/api/cvs', { token }),
@@ -14,6 +14,8 @@ export const cvService = {
   analyze: (token, cvId, signal) => apiRequest(`/api/cvs/${cvId}/analyses`, { token, method: 'POST', signal }),
   listAnalyses: (token, page, pageSize) => apiRequest(`/api/cv-analyses?page=${page}&pageSize=${pageSize}`, { token }),
   getAnalysis: (token, analysisId, signal) => apiRequest(`/api/cv-analyses/${analysisId}`, { token, signal }),
+  downloadPdf: (token, analysisId) =>
+    apiDownload(`/api/cv-analyses/${analysisId}/pdf`, { token, filename: `career-report-${analysisId}.pdf` }),
   matchJob: (token, cvId, data, signal) =>
     apiRequest(`/api/cvs/${cvId}/match-job`, { token, method: 'POST', body: data, signal, timeoutMs: 190_000 }),
   matchPosting: (token, cvId, postingId, signal) =>

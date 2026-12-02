@@ -12,10 +12,11 @@ public static class CvAnalysisDtoMapper
         DateTime createdAt,
         CvAnalysisStatus status,
         decimal? overallScore,
-        string? resultJson)
+        string? resultJson,
+        string? cvTitle = null)
     {
         var (bestJobCode, algorithmVersion, catalogVersion) = ExtractListMetadata(resultJson);
-        return new(analysisId, cvId, createdAt, status.ToString(), overallScore, bestJobCode, algorithmVersion, catalogVersion);
+        return new(analysisId, cvId, createdAt, status.ToString(), overallScore, bestJobCode, algorithmVersion, catalogVersion, cvTitle);
     }
 
     public static CvAnalysisDetailDto ToDetailDto(CvAnalysis analysis) =>

@@ -1,6 +1,5 @@
 import json
 import unittest
-from unittest.mock import patch
 
 from llm_client import LLMConfig
 import analyzer
@@ -297,6 +296,44 @@ class Phase1ACareerScoringTests(unittest.TestCase):
         ])
         with self.assertRaises(analyzer.AnalysisError):
             analyzer.validate_result(hallucinated, self.skills, self.positions, malicious_cv)
+
+    def test_javascript_resolves_when_java_also_exists_and_chuadanhgia_normalizes(self):
+        from llm_client import normalize_detected_skill_levels
+
+        skills_with_java = {**self.skills, "java": "Java"}
+        positions_with_java = {
+            **self.positions,
+            "java-dev": {"code": "java-dev", "name": "Java Developer", "skills": ["java"]},
+        }
+        raw = self._base_payload([
+            {
+                "skillCode": "js",
+                "name": "JavaScript",
+                "level": "Chưa đánh giá",
+                "evidence": "Xây dựng giao diện React với JavaScript trong 4 tháng",
+            }
+        ])
+        parsed = json.loads(raw)
+        normalize_detected_skill_levels(parsed)
+        self.assertEqual(parsed["detectedSkills"][0]["level"], "NotAssessed")
+
+        result = analyzer.validate_result(
+            json.dumps(parsed, ensure_ascii=False),
+            skills_with_java,
+            positions_with_java,
+            "Kinh nghiệm xây dựng giao diện React với JavaScript trong 4 tháng.",
+        )
+        skill = result.detectedSkills[0]
+        self.assertEqual(skill.skillCode, "javascript")
+        self.assertTrue(skill.evidenceVerified)
+        self.assertEqual(skill.level, "NotAssessed")
+
+        blocked = analyzer._resolve_catalog_skill_code(
+            "java",
+            "JavaScript",
+            {"java": "Java", "react": "React"},
+        )
+        self.assertIsNone(blocked)
 
 
 if __name__ == "__main__":

@@ -340,12 +340,21 @@ public sealed class CvsController(
             }
             else
             {
-                var storagePath = fileStorage.GetFullPath(cv.FileStorageKey ?? throw new InvalidDataException());
-                var extension = cv.FileExtension ?? throw new InvalidDataException();
-                await using var cvStream = new FileStream(
-                    storagePath, FileMode.Open, FileAccess.Read, FileShare.Read,
-                    bufferSize: 81920, useAsync: true);
-                response = await aiServiceClient.MatchJobAsync(cvStream, extension, company, position, requirements, cancellationToken);
+                try
+                {
+                    var storagePath = fileStorage.GetFullPath(cv.FileStorageKey ?? throw new InvalidDataException());
+                    var extension = cv.FileExtension ?? throw new InvalidDataException();
+                    await using var cvStream = new FileStream(
+                        storagePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                        bufferSize: 81920, useAsync: true);
+                    response = await aiServiceClient.MatchJobAsync(cvStream, extension, company, position, requirements, cancellationToken);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)
+                {
+                    logger.LogWarning("Failed to read stored CV file for job matching CvId={CvId}. ErrorType={ErrorType}",
+                        cvId, ex.GetType().Name);
+                    return BadRequest(new { message = "Không đọc được file CV để đối chiếu." });
+                }
             }
 
             JobMatchScoreResult scored;
@@ -505,8 +514,17 @@ public sealed class CvsController(
         }
 
         var storageKey = cv.FileStorageKey;
-        dbContext.CVs.Remove(cv);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await using (var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken))
+        {
+            await dbContext.CareerRoadmaps
+                .Where(item => item.SourceAnalysis != null && item.SourceAnalysis.CvId == cvId)
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(item => item.SourceAnalysisId, (Guid?)null),
+                    cancellationToken);
+            dbContext.CVs.Remove(cv);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
 
         try
         {

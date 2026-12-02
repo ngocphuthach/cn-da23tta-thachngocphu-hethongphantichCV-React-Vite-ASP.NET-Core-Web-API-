@@ -1,12 +1,1 @@
-export function BrandMark({ className = '' }) {
-  return (
-    <span className={`brand-symbol ${className}`} aria-hidden="true">
-      <svg viewBox="0 0 40 40" fill="none">
-        <rect x="1" y="1" width="38" height="38" rx="13" fill="#4D5DFF" />
-        <path d="M20 6.5 23.8 16l9.7 4-9.7 3.9L20 34l-3.8-10.1L6.5 20l9.7-4L20 6.5Z" fill="#E7EBFF" />
-        <path d="m24.4 15.5-3.1 7.1-6.1 2.2 2.8-6.8 6.4-2.5Z" fill="#FFCA72" />
-        <circle cx="20" cy="20" r="2" fill="#fff" />
-      </svg>
-    </span>
-  )
-}
+export function BrandMark({className=''}){return <span className={`brand-symbol ${className}`} aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><rect x="1" y="1" width="38" height="38" rx="11" fill="#146B57"/><circle cx="20" cy="20" r="13" stroke="#9FE0C0" strokeWidth="1.3"/><path d="M27 11.5 23 23 12 28l4-11.5L27 11.5Z" fill="#E8FFD7"/><path d="m27 11.5-4 11.5-7-6.5L27 11.5Z" fill="#B5E77D"/><circle cx="20" cy="20" r="1.5" fill="#146B57"/></svg></span>}

@@ -84,6 +84,44 @@ export async function apiRequest(
   return response.json()
 }
 
+export async function apiDownload(path, { token, filename, timeoutMs = 60_000 } = {}) {
+  const headers = new Headers()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  const controller = new AbortController()
+  const timeoutId = timeoutMs > 0
+    ? globalThis.setTimeout(() => controller.abort(new DOMException('Request timeout', 'TimeoutError')), timeoutMs)
+    : null
+  let response
+  try {
+    response = await fetch(`${baseUrl}${path}`, { method: 'GET', headers, signal: controller.signal })
+  } catch (error) {
+    if (error?.name === 'TimeoutError') {
+      throw new ApiError(408, 'Yêu cầu tải PDF quá thời gian cho phép.')
+    }
+    throw error
+  } finally {
+    if (timeoutId !== null) globalThis.clearTimeout(timeoutId)
+  }
+  if (!response.ok) {
+    let message = ''
+    try {
+      const payload = await response.json()
+      message = payload.message || ''
+    } catch { /* No JSON body. */ }
+    throw new ApiError(response.status, message)
+  }
+  const blob = await response.blob()
+  const objectUrl = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = objectUrl
+  anchor.download = filename || 'career-compass-report.pdf'
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  globalThis.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+  return blob
+}
+
 export function getFriendlyError(error, context = 'general') {
   if (error?.name === 'TimeoutError') return 'Yêu cầu xử lý quá thời gian cho phép. Vui lòng thử lại sau.'
   if (error?.name === 'AbortError') return 'Yêu cầu đã được hủy.'

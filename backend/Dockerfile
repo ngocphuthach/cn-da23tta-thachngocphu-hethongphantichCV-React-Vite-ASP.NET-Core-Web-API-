@@ -15,10 +15,10 @@ EXPOSE 8080
 # curl is installed solely for the container healthcheck.
 USER root
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
+    && apt-get install -y --no-install-recommends curl fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /app/storage \
-    && chown -R $APP_UID:$APP_UID /app/storage
+    && mkdir -p /app/storage /app/dataprotection-keys \
+    && chown -R $APP_UID:$APP_UID /app/storage /app/dataprotection-keys
 
 COPY --from=build --chown=$APP_UID:$APP_UID /out/ ./
 USER $APP_UID

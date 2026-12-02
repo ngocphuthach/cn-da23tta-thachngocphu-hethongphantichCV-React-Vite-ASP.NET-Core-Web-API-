@@ -13,5 +13,6 @@ __pycache__/
 .ruff_cache/
 *.egg-info/
 samples/
+scripts/
 tests/
 *.md

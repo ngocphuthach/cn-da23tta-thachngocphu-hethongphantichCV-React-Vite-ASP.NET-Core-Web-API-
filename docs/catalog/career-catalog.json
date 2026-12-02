@@ -1,0 +1,1141 @@
+{
+  "schemaVersion": 1,
+  "mode": "add-only",
+  "skills": [
+    {
+      "code": "android-sdk",
+      "name": "Android SDK",
+      "category": "Mobile"
+    },
+    {
+      "code": "jetpack",
+      "name": "Android Jetpack",
+      "category": "Mobile"
+    },
+    {
+      "code": "jetpack-compose",
+      "name": "Jetpack Compose",
+      "category": "Mobile"
+    },
+    {
+      "code": "room",
+      "name": "Room",
+      "category": "Mobile"
+    },
+    {
+      "code": "coroutines",
+      "name": "Kotlin Coroutines",
+      "category": "Mobile"
+    },
+    {
+      "code": "gradle",
+      "name": "Gradle",
+      "category": "Mobile"
+    },
+    {
+      "code": "firebase",
+      "name": "Firebase",
+      "category": "Mobile"
+    },
+    {
+      "code": "android-testing",
+      "name": "Android Testing",
+      "category": "Mobile"
+    },
+    {
+      "code": "ios-sdk",
+      "name": "iOS SDK",
+      "category": "Mobile"
+    },
+    {
+      "code": "xcode",
+      "name": "Xcode",
+      "category": "Mobile"
+    },
+    {
+      "code": "swiftui",
+      "name": "SwiftUI",
+      "category": "Mobile"
+    },
+    {
+      "code": "uikit",
+      "name": "UIKit",
+      "category": "Mobile"
+    },
+    {
+      "code": "core-data",
+      "name": "Core Data",
+      "category": "Mobile"
+    },
+    {
+      "code": "xctest",
+      "name": "XCTest",
+      "category": "Mobile"
+    },
+    {
+      "code": "combine",
+      "name": "Combine",
+      "category": "Mobile"
+    },
+    {
+      "code": "testflight",
+      "name": "TestFlight",
+      "category": "Mobile"
+    },
+    {
+      "code": "mobile-ui",
+      "name": "Mobile UI",
+      "category": "Mobile"
+    },
+    {
+      "code": "mobile-debugging",
+      "name": "Mobile Debugging",
+      "category": "Mobile"
+    },
+    {
+      "code": "flutter",
+      "name": "Flutter",
+      "category": "Mobile"
+    },
+    {
+      "code": "dart",
+      "name": "Dart",
+      "category": "Mobile"
+    },
+    {
+      "code": "react-native",
+      "name": "React Native",
+      "category": "Mobile"
+    },
+    {
+      "code": "mobile-testing",
+      "name": "Mobile Testing",
+      "category": "Mobile"
+    },
+    {
+      "code": "numpy",
+      "name": "NumPy",
+      "category": "Data"
+    },
+    {
+      "code": "jupyter",
+      "name": "Jupyter",
+      "category": "Data"
+    },
+    {
+      "code": "matplotlib",
+      "name": "Matplotlib",
+      "category": "Data"
+    },
+    {
+      "code": "experiment-design",
+      "name": "Experimental Design",
+      "category": "Data"
+    },
+    {
+      "code": "model-evaluation",
+      "name": "Model Evaluation",
+      "category": "Data"
+    },
+    {
+      "code": "pytorch",
+      "name": "PyTorch",
+      "category": "Data"
+    },
+    {
+      "code": "tensorflow",
+      "name": "TensorFlow",
+      "category": "Data"
+    },
+    {
+      "code": "bug-reporting",
+      "name": "Bug Reporting",
+      "category": "Quality Assurance"
+    },
+    {
+      "code": "regression-testing",
+      "name": "Regression Testing",
+      "category": "Quality Assurance"
+    },
+    {
+      "code": "jira",
+      "name": "Jira",
+      "category": "Quality Assurance"
+    },
+    {
+      "code": "postman",
+      "name": "Postman",
+      "category": "Quality Assurance"
+    },
+    {
+      "code": "exploratory-testing",
+      "name": "Exploratory Testing",
+      "category": "Quality Assurance"
+    },
+    {
+      "code": "test-management",
+      "name": "Test Management",
+      "category": "Quality Assurance"
+    },
+    {
+      "code": "automation-testing",
+      "name": "Test Automation",
+      "category": "Quality Assurance"
+    },
+    {
+      "code": "playwright",
+      "name": "Playwright",
+      "category": "Quality Assurance"
+    },
+    {
+      "code": "cypress",
+      "name": "Cypress",
+      "category": "Quality Assurance"
+    },
+    {
+      "code": "pytest",
+      "name": "pytest",
+      "category": "Quality Assurance"
+    },
+    {
+      "code": "junit",
+      "name": "JUnit",
+      "category": "Quality Assurance"
+    },
+    {
+      "code": "xunit",
+      "name": "xUnit",
+      "category": "Quality Assurance"
+    },
+    {
+      "code": "networking",
+      "name": "Computer Networking",
+      "category": "Infrastructure"
+    },
+    {
+      "code": "iam",
+      "name": "Identity and Access Management",
+      "category": "Infrastructure"
+    },
+    {
+      "code": "infrastructure-as-code",
+      "name": "Infrastructure as Code",
+      "category": "Infrastructure"
+    },
+    {
+      "code": "aws",
+      "name": "AWS",
+      "category": "Infrastructure"
+    },
+    {
+      "code": "azure",
+      "name": "Azure",
+      "category": "Infrastructure"
+    },
+    {
+      "code": "gcp",
+      "name": "Google Cloud",
+      "category": "Infrastructure"
+    },
+    {
+      "code": "terraform",
+      "name": "Terraform",
+      "category": "Infrastructure"
+    },
+    {
+      "code": "kubernetes",
+      "name": "Kubernetes",
+      "category": "Infrastructure"
+    },
+    {
+      "code": "cloud-monitoring",
+      "name": "Cloud Monitoring",
+      "category": "Infrastructure"
+    },
+    {
+      "code": "system-administration",
+      "name": "System Administration",
+      "category": "Infrastructure"
+    },
+    {
+      "code": "backup-recovery",
+      "name": "Backup and Recovery",
+      "category": "Infrastructure"
+    },
+    {
+      "code": "windows-server",
+      "name": "Windows Server",
+      "category": "Infrastructure"
+    },
+    {
+      "code": "active-directory",
+      "name": "Active Directory",
+      "category": "Infrastructure"
+    },
+    {
+      "code": "powershell",
+      "name": "PowerShell",
+      "category": "Infrastructure"
+    },
+    {
+      "code": "bash",
+      "name": "Bash",
+      "category": "Infrastructure"
+    },
+    {
+      "code": "virtualization",
+      "name": "Virtualization",
+      "category": "Infrastructure"
+    },
+    {
+      "code": "dns",
+      "name": "DNS",
+      "category": "Infrastructure"
+    },
+    {
+      "code": "network-security",
+      "name": "Network Security",
+      "category": "Security"
+    },
+    {
+      "code": "incident-response",
+      "name": "Incident Response",
+      "category": "Security"
+    },
+    {
+      "code": "vulnerability-assessment",
+      "name": "Vulnerability Assessment",
+      "category": "Security"
+    },
+    {
+      "code": "siem",
+      "name": "SIEM",
+      "category": "Security"
+    },
+    {
+      "code": "owasp",
+      "name": "OWASP",
+      "category": "Security"
+    },
+    {
+      "code": "wireshark",
+      "name": "Wireshark",
+      "category": "Security"
+    },
+    {
+      "code": "threat-analysis",
+      "name": "Threat Analysis",
+      "category": "Security"
+    },
+    {
+      "code": "security-logging",
+      "name": "Security Logging",
+      "category": "Security"
+    },
+    {
+      "code": "requirements-analysis",
+      "name": "Requirements Analysis",
+      "category": "Business"
+    },
+    {
+      "code": "process-modeling",
+      "name": "Process Modeling",
+      "category": "Business"
+    },
+    {
+      "code": "stakeholder-communication",
+      "name": "Stakeholder Communication",
+      "category": "Business"
+    },
+    {
+      "code": "user-stories",
+      "name": "User Stories",
+      "category": "Business"
+    },
+    {
+      "code": "uml",
+      "name": "UML",
+      "category": "Business"
+    },
+    {
+      "code": "bpmn",
+      "name": "BPMN",
+      "category": "Business"
+    },
+    {
+      "code": "acceptance-criteria",
+      "name": "Acceptance Criteria",
+      "category": "Business"
+    },
+    {
+      "code": "agile",
+      "name": "Agile",
+      "category": "Business"
+    },
+    {
+      "code": "user-research",
+      "name": "User Research",
+      "category": "Design"
+    },
+    {
+      "code": "wireframing",
+      "name": "Wireframing",
+      "category": "Design"
+    },
+    {
+      "code": "prototyping",
+      "name": "Prototyping",
+      "category": "Design"
+    },
+    {
+      "code": "usability-testing",
+      "name": "Usability Testing",
+      "category": "Design"
+    },
+    {
+      "code": "visual-design",
+      "name": "Visual Design",
+      "category": "Design"
+    },
+    {
+      "code": "figma",
+      "name": "Figma",
+      "category": "Design"
+    },
+    {
+      "code": "design-systems",
+      "name": "Design Systems",
+      "category": "Design"
+    },
+    {
+      "code": "accessibility",
+      "name": "Accessibility",
+      "category": "Design"
+    },
+    {
+      "code": "information-architecture",
+      "name": "Information Architecture",
+      "category": "Design"
+    },
+    {
+      "code": "responsive-design",
+      "name": "Responsive Design",
+      "category": "Design"
+    },
+    {
+      "code": "interaction-design",
+      "name": "Interaction Design",
+      "category": "Design"
+    }
+  ],
+  "positions": [
+    {
+      "code": "android-developer",
+      "name": "Lập trình viên Android",
+      "category": "Mobile",
+      "description": "Xây dựng ứng dụng Android native với Kotlin.",
+      "skills": [
+        {
+          "skillCode": "kotlin",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "android-sdk",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "jetpack",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "rest-api",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "git",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "jetpack-compose",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "room",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "coroutines",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "gradle",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "firebase",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "android-testing",
+          "importance": 2,
+          "isRequired": false
+        }
+      ]
+    },
+    {
+      "code": "ios-developer",
+      "name": "Lập trình viên iOS",
+      "category": "Mobile",
+      "description": "Phát triển ứng dụng native trên hệ sinh thái Apple.",
+      "skills": [
+        {
+          "skillCode": "swift",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "ios-sdk",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "xcode",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "rest-api",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "git",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "swiftui",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "uikit",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "core-data",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "xctest",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "combine",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "testflight",
+          "importance": 2,
+          "isRequired": false
+        }
+      ]
+    },
+    {
+      "code": "cross-platform-developer",
+      "name": "Lập trình viên đa nền tảng",
+      "category": "Mobile",
+      "description": "Phát triển ứng dụng di động dùng chung codebase.",
+      "skills": [
+        {
+          "skillCode": "mobile-ui",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "rest-api",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "git",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "mobile-debugging",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "flutter",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "dart",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "react-native",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "typescript",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "dotnet-maui",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "firebase",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "mobile-testing",
+          "importance": 2,
+          "isRequired": false
+        }
+      ]
+    },
+    {
+      "code": "data-scientist",
+      "name": "Nhà khoa học dữ liệu",
+      "category": "Data",
+      "description": "Xây dựng và đánh giá mô hình phân tích dự báo.",
+      "skills": [
+        {
+          "skillCode": "python",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "statistics",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "machine-learning",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "pandas",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "scikit-learn",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "numpy",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "jupyter",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "matplotlib",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "experiment-design",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "model-evaluation",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "pytorch",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "tensorflow",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "sql",
+          "importance": 2,
+          "isRequired": false
+        }
+      ]
+    },
+    {
+      "code": "manual-tester",
+      "name": "Kiểm thử viên thủ công",
+      "category": "Quality Assurance",
+      "description": "Thiết kế ca kiểm thử và báo cáo lỗi phần mềm.",
+      "skills": [
+        {
+          "skillCode": "manual-testing",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "test-design",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "bug-reporting",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "regression-testing",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "jira",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "postman",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "api-testing",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "sql",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "exploratory-testing",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "test-management",
+          "importance": 2,
+          "isRequired": false
+        }
+      ]
+    },
+    {
+      "code": "automation-tester",
+      "name": "Kỹ sư kiểm thử tự động",
+      "category": "Quality Assurance",
+      "description": "Xây dựng bộ kiểm thử tự động và tích hợp CI.",
+      "skills": [
+        {
+          "skillCode": "test-design",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "automation-testing",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "api-testing",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "git",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "ci-cd",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "selenium",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "playwright",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "cypress",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "pytest",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "junit",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "xunit",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "javascript",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "python",
+          "importance": 2,
+          "isRequired": false
+        }
+      ]
+    },
+    {
+      "code": "cloud-engineer",
+      "name": "Kỹ sư Cloud",
+      "category": "Infrastructure",
+      "description": "Thiết kế và vận hành hạ tầng đám mây.",
+      "skills": [
+        {
+          "skillCode": "cloud",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "networking",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "linux",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "iam",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "infrastructure-as-code",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "aws",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "azure",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "gcp",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "terraform",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "kubernetes",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "docker",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "cloud-monitoring",
+          "importance": 2,
+          "isRequired": false
+        }
+      ]
+    },
+    {
+      "code": "system-administrator",
+      "name": "Quản trị hệ thống",
+      "category": "Infrastructure",
+      "description": "Quản lý máy chủ, mạng, sao lưu và vận hành.",
+      "skills": [
+        {
+          "skillCode": "networking",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "system-administration",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "backup-recovery",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "monitoring",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "linux",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "windows-server",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "active-directory",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "powershell",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "bash",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "virtualization",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "dns",
+          "importance": 2,
+          "isRequired": false
+        }
+      ]
+    },
+    {
+      "code": "cybersecurity-analyst",
+      "name": "Chuyên viên an ninh mạng",
+      "category": "Security",
+      "description": "Phân tích rủi ro và giám sát sự kiện bảo mật.",
+      "skills": [
+        {
+          "skillCode": "networking",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "network-security",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "incident-response",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "vulnerability-assessment",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "siem",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "owasp",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "wireshark",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "linux",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "iam",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "threat-analysis",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "security-logging",
+          "importance": 2,
+          "isRequired": false
+        }
+      ]
+    },
+    {
+      "code": "business-analyst",
+      "name": "Chuyên viên phân tích nghiệp vụ",
+      "category": "Business",
+      "description": "Thu thập yêu cầu và mô hình hóa quy trình nghiệp vụ.",
+      "skills": [
+        {
+          "skillCode": "requirements-analysis",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "process-modeling",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "stakeholder-communication",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "user-stories",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "uml",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "bpmn",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "jira",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "sql",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "acceptance-criteria",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "agile",
+          "importance": 2,
+          "isRequired": false
+        }
+      ]
+    },
+    {
+      "code": "ui-ux-designer",
+      "name": "Thiết kế UI/UX",
+      "category": "Design",
+      "description": "Nghiên cứu người dùng và thiết kế giao diện sản phẩm.",
+      "skills": [
+        {
+          "skillCode": "user-research",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "wireframing",
+          "importance": 5,
+          "isRequired": true
+        },
+        {
+          "skillCode": "prototyping",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "usability-testing",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "visual-design",
+          "importance": 4,
+          "isRequired": true
+        },
+        {
+          "skillCode": "figma",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "design-systems",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "accessibility",
+          "importance": 3,
+          "isRequired": false
+        },
+        {
+          "skillCode": "information-architecture",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "responsive-design",
+          "importance": 2,
+          "isRequired": false
+        },
+        {
+          "skillCode": "interaction-design",
+          "importance": 2,
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}

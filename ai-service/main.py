@@ -38,6 +38,8 @@ from analyzer import (
     result_to_dict,
 )
 from llm_client import LLMError, RequestCancelledError, load_config
+from cv_quality import evaluate_quality
+from analyzer import extract_cv_text as extract_quality_cv_text
 
 
 analysis_logger = logging.getLogger("ai_service.analysis")
@@ -135,7 +137,7 @@ class InMemoryAnalyzeRequestMiddleware:
         if not (
             scope["type"] == "http"
             and scope["method"] == "POST"
-            and scope["path"] in ("/analyze", "/analyze-text", "/match-job", "/match-job-text")
+            and scope["path"] in ("/analyze", "/analyze-text", "/match-job", "/match-job-text", "/quality-file", "/quality-text")
         ):
             await self.app(scope, receive, send)
             return
@@ -149,7 +151,7 @@ class InMemoryAnalyzeRequestMiddleware:
             if message["type"] != "http.request":
                 continue
             body.extend(message.get("body", b""))
-            if scope["path"] == "/analyze":
+            if scope["path"] in ("/analyze", "/quality-file"):
                 max_body_bytes = MAX_MULTIPART_BODY_BYTES
             elif scope["path"] == "/match-job":
                 max_body_bytes = MAX_JOB_MATCH_MULTIPART_BODY_BYTES
@@ -560,3 +562,44 @@ async def match_cv_text_job(
             detail="AI chưa thể đối chiếu CV với yêu cầu tuyển dụng một cách hợp lệ. Vui lòng thử lại.",
         ) from None
 
+
+
+# Local, deterministic quality analysis. No LLM provider call.
+class QualityTextRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    education: str = ""
+    skills: str = ""
+    experience: str = ""
+    projects: str = ""
+    objective: str = ""
+
+
+@app.post("/quality-text", tags=["quality"])
+def quality_text(request: Request, payload: QualityTextRequest,
+                 x_internal_key: Annotated[str | None, Header(alias="X-Internal-Key")] = None):
+    require_internal_key(request, x_internal_key)
+    parts = payload.model_dump()
+    text = "\n".join(parts.values())
+    if len(text) > MAX_CV_TEXT_CHARS:
+        raise HTTPException(400, detail="CV vượt giới hạn văn bản.")
+    return evaluate_quality(text, parts)
+
+
+@app.post("/quality-file", tags=["quality"])
+async def quality_file(request: Request, file: Annotated[UploadFile, File()],
+                       x_internal_key: Annotated[str | None, Header(alias="X-Internal-Key")] = None):
+    try:
+        require_internal_key(request, x_internal_key)
+        content = await file.read(MAX_CV_BYTES + 1)
+        if len(content) > MAX_CV_BYTES:
+            raise HTTPException(400, detail="File quá lớn.")
+        text = await run_in_threadpool(extract_quality_cv_text, file.filename or "", content)
+        if len(text) > MAX_CV_TEXT_CHARS:
+            raise HTTPException(400, detail="CV vượt giới hạn văn bản.")
+        return evaluate_quality(text)
+    except InvalidCVError:
+        raise HTTPException(400, detail="Không đọc được văn bản CV.") from None
+    except AnalyzerDependencyError:
+        raise HTTPException(503, detail="Thiếu thư viện đọc CV.") from None
+    finally:
+        await file.close()

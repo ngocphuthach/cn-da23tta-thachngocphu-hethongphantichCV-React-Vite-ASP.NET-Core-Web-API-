@@ -136,7 +136,7 @@ def normalize_detected_skill_levels(payload: Any) -> None:
 
         normalized = "".join(
             character
-            for character in unicodedata.normalize("NFKD", value).casefold()
+            for character in unicodedata.normalize("NFKD", value).casefold().replace("đ", "d")
             if not unicodedata.combining(character)
         ).strip()
         if normalized in aliases:
@@ -501,40 +501,3 @@ def generate_text(
 
             budget.transient_retries_used += 1
             time.sleep(backoff)
-
-
-def list_models(config: LLMConfig) -> list[str]:
-    if config.provider == "openai_compatible":
-        try:
-            from openai import OpenAI
-        except ImportError as exc:
-            raise LLMError("Thiếu thư viện openai; cài các package từ requirements.txt.") from exc
-
-        try:
-            client = OpenAI(base_url=config.base_url, api_key=config.api_key)
-            return [model.id for model in client.models.list().data]
-        except Exception as exc:
-            status = _http_status(exc)
-            if status in (404, 405, 501):
-                raise LLMError(
-                    f"Endpoint không hỗ trợ liệt kê model (HTTP {status})."
-                ) from exc
-            raise _provider_error(exc) from exc
-
-    try:
-        from google import genai
-    except ImportError as exc:
-        raise LLMError("Thiếu google-genai; cài các package từ requirements.txt.") from exc
-
-    try:
-        with genai.Client(api_key=config.api_key) as client:
-            return [
-                (getattr(model, "name", "") or "").removeprefix("models/")
-                for model in client.models.list()
-                if getattr(model, "name", None)
-            ]
-    except Exception as exc:
-        status = _http_status(exc)
-        if status in (404, 405, 501):
-            raise LLMError(f"Endpoint không hỗ trợ liệt kê model (HTTP {status}).") from exc
-        raise _provider_error(exc) from exc
