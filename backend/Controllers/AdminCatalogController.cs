@@ -101,6 +101,54 @@ public sealed class AdminCatalogController(CatalogAdminService catalogService) :
         catch { return StatusCode(503, new { message = "Không thể gỡ liên kết nghề-kỹ năng." }); }
     }
 
+    [HttpGet("alternative-groups")]
+    public async Task<ActionResult<IReadOnlyList<AlternativeSkillGroupAdminDto>>> ListAlternativeGroups(
+        CancellationToken cancellationToken)
+    {
+        try { return Ok(await catalogService.GetAlternativeGroupsAsync(cancellationToken)); }
+        catch { return StatusCode(503, new { message = "Không thể tải nhóm kỹ năng thay thế." }); }
+    }
+
+    [HttpPost("alternative-groups")]
+    public async Task<ActionResult<CatalogMutationResult<AlternativeSkillGroupAdminDto>>> CreateAlternativeGroup(
+        CreateAlternativeSkillGroupRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetActorId(out var actorId)) return Unauthorized();
+        try { return Created("/api/admin/catalog/alternative-groups",
+            await catalogService.CreateAlternativeGroupAsync(actorId, request, cancellationToken)); }
+        catch (CatalogAdminException exception) { return StatusCode(exception.StatusCode, new { message = exception.Message }); }
+        catch (DbUpdateConcurrencyException) { return Conflict(new { message = "Danh mục vừa được người khác cập nhật. Hãy tải lại trước khi sửa tiếp." }); }
+        catch (DbUpdateException) { return Conflict(new { message = "Mã nhóm kỹ năng thay thế đã tồn tại hoặc dữ liệu đang xung đột." }); }
+        catch { return StatusCode(503, new { message = "Không thể lưu nhóm kỹ năng thay thế lúc này." }); }
+    }
+
+    [HttpPut("alternative-groups/{groupId:int}/skills/{skillId:int}")]
+    public async Task<ActionResult<CatalogMutationResult<AlternativeSkillGroupAdminDto>>> AddAlternativeGroupMember(
+        int groupId, int skillId, CancellationToken cancellationToken)
+    {
+        if (!TryGetActorId(out var actorId)) return Unauthorized();
+        try { return Ok(await catalogService.SetAlternativeGroupMemberAsync(
+            actorId, groupId, skillId, remove: false, cancellationToken)); }
+        catch (CatalogAdminException exception) { return StatusCode(exception.StatusCode, new { message = exception.Message }); }
+        catch (DbUpdateConcurrencyException) { return Conflict(new { message = "Danh mục vừa được người khác cập nhật. Hãy tải lại trước khi sửa tiếp." }); }
+        catch (DbUpdateException) { return Conflict(new { message = "Không thể cập nhật thành viên nhóm kỹ năng thay thế." }); }
+        catch { return StatusCode(503, new { message = "Không thể cập nhật nhóm kỹ năng thay thế lúc này." }); }
+    }
+
+    [HttpDelete("alternative-groups/{groupId:int}/skills/{skillId:int}")]
+    public async Task<ActionResult<CatalogMutationResult<AlternativeSkillGroupAdminDto>>> RemoveAlternativeGroupMember(
+        int groupId, int skillId, CancellationToken cancellationToken)
+    {
+        if (!TryGetActorId(out var actorId)) return Unauthorized();
+        try { return Ok(await catalogService.SetAlternativeGroupMemberAsync(
+            actorId, groupId, skillId, remove: true, cancellationToken)); }
+        catch (CatalogAdminException exception) { return StatusCode(exception.StatusCode, new { message = exception.Message }); }
+        catch (DbUpdateConcurrencyException) { return Conflict(new { message = "Danh mục vừa được người khác cập nhật. Hãy tải lại trước khi sửa tiếp." }); }
+        catch (DbUpdateException) { return Conflict(new { message = "Không thể cập nhật thành viên nhóm kỹ năng thay thế." }); }
+        catch { return StatusCode(503, new { message = "Không thể cập nhật nhóm kỹ năng thay thế lúc này." }); }
+    }
+
     [HttpGet("audit")]
     public async Task<ActionResult<PagedCatalogAuditResponse>> GetAudit(
         int page = 1, int pageSize = 20, CancellationToken cancellationToken = default)

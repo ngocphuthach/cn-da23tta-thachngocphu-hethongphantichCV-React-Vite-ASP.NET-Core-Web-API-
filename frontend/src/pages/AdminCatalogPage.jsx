@@ -16,7 +16,9 @@ function errorText(error) {
 export function AdminCatalogPage() {
   const { token } = useAdminAuth()
   const [searchParams, setSearchParams] = useSearchParams()
-  const catalogTab = searchParams.get('tab') === 'skills' ? 'skills' : 'jobs'
+  const catalogTab = ['skills', 'alternatives'].includes(searchParams.get('tab'))
+    ? searchParams.get('tab')
+    : 'jobs'
   const [jobs, setJobs] = useState([])
   const [skills, setSkills] = useState([])
   const [selectedJobId, setSelectedJobId] = useState('')
@@ -25,6 +27,9 @@ export function AdminCatalogPage() {
   const [editingJob, setEditingJob] = useState(null)
   const [editingSkill, setEditingSkill] = useState(null)
   const [selectedSkillId, setSelectedSkillId] = useState('')
+  const [alternativeGroups, setAlternativeGroups] = useState([])
+  const [alternativeGroupForm, setAlternativeGroupForm] = useState({ code: '', name: '', description: '' })
+  const [selectedAlternativeGroupId, setSelectedAlternativeGroupId] = useState('')
   const [importance, setImportance] = useState(3)
   const [isRequired, setIsRequired] = useState(true)
   const [editingLink, setEditingLink] = useState(null)
@@ -35,21 +40,33 @@ export function AdminCatalogPage() {
   const activeSkills = useMemo(() => skills.filter((item) => item.isActive), [skills])
 
   const refresh = useCallback(async () => {
-    const [jobData, skillData] = await Promise.all([adminService.jobs(token), adminService.skills(token)])
+    const [jobData, skillData, groupData] = await Promise.all([
+      adminService.jobs(token),
+      adminService.skills(token),
+      adminService.alternativeGroups(token),
+    ])
     setJobs(jobData)
     setSkills(skillData)
+    setAlternativeGroups(groupData)
     setSelectedJobId((current) => current || String(jobData[0]?.jobPositionId || ''))
+    setSelectedAlternativeGroupId((current) => current || String(groupData[0]?.groupId || ''))
   }, [token])
 
   useEffect(() => {
     let active = true
     const load = async () => {
       try {
-        const [jobData, skillData] = await Promise.all([adminService.jobs(token), adminService.skills(token)])
+        const [jobData, skillData, groupData] = await Promise.all([
+          adminService.jobs(token),
+          adminService.skills(token),
+          adminService.alternativeGroups(token),
+        ])
         if (!active) return
         setJobs(jobData)
         setSkills(skillData)
+        setAlternativeGroups(groupData)
         setSelectedJobId((current) => current || String(jobData[0]?.jobPositionId || ''))
+        setSelectedAlternativeGroupId((current) => current || String(groupData[0]?.groupId || ''))
       } catch (err) { if (active) setError(errorText(err)) }
     }
     load()
@@ -111,6 +128,47 @@ export function AdminCatalogPage() {
     setSelectedSkillId(String(link.skillId)); setImportance(link.importance); setIsRequired(link.isRequired); setEditingLink(link)
   }
 
+  const createAlternativeGroup = (event) => {
+    event.preventDefault()
+    if (!codePattern.test(alternativeGroupForm.code) || !alternativeGroupForm.name.trim()) {
+      setError('Vui lòng nhập mã và tên hợp lệ cho nhóm kỹ năng thay thế.')
+      return
+    }
+    run(
+      () => adminService.createAlternativeGroup(token, alternativeGroupForm),
+      'Đã tạo nhóm kỹ năng thay thế.',
+    ).then((ok) => { if (ok) setAlternativeGroupForm({ code: '', name: '', description: '' }) })
+  }
+
+  const addAlternativeMember = () => {
+    if (!selectedAlternativeGroupId || !selectedSkillId) {
+      setError('Chọn nhóm thay thế và kỹ năng.')
+      return
+    }
+    run(
+      () => adminService.addAlternativeGroupMember(
+        token,
+        Number(selectedAlternativeGroupId),
+        Number(selectedSkillId),
+      ),
+      'Đã thêm kỹ năng vào nhóm thay thế.',
+    ).then((ok) => { if (ok) setSelectedSkillId('') })
+  }
+
+  const removeAlternativeMember = (skill) => {
+    if (!selectedAlternativeGroupId) return
+    if (!window.confirm(`Gỡ “${skill.skillName}” khỏi nhóm thay thế?`)) return
+    run(
+      () => adminService.removeAlternativeGroupMember(
+        token,
+        Number(selectedAlternativeGroupId),
+        skill.skillId,
+      ),
+      'Đã gỡ kỹ năng khỏi nhóm thay thế.',
+    )
+  }
+
+
   return (
     <section className="admin-page">
       <header className="page-heading"><div><p className="eyebrow">DANH MỤC CNTT</p><h1>Vị trí nghề & kỹ năng</h1><p className="muted">Thay đổi được ghi nhật ký và áp dụng cho các lượt phân tích mới.</p></div><Link className="button button-secondary" to="/admin/audit">Nhật ký thay đổi</Link></header>
@@ -118,6 +176,7 @@ export function AdminCatalogPage() {
       <nav className="admin-catalog-tabs" aria-label="Danh mục quản trị">
         <button type="button" className={`button ${catalogTab === 'jobs' ? 'button-primary' : 'button-secondary'}`} aria-current={catalogTab === 'jobs' ? 'page' : undefined} onClick={() => setSearchParams({ tab: 'jobs' })}>Vị trí nghề</button>
         <button type="button" className={`button ${catalogTab === 'skills' ? 'button-primary' : 'button-secondary'}`} aria-current={catalogTab === 'skills' ? 'page' : undefined} onClick={() => setSearchParams({ tab: 'skills' })}>Kỹ năng</button>
+        <button type="button" className={`button ${catalogTab === 'alternatives' ? 'button-primary' : 'button-secondary'}`} aria-current={catalogTab === 'alternatives' ? 'page' : undefined} onClick={() => setSearchParams({ tab: 'alternatives' })}>Nhóm thay thế</button>
       </nav>
       <div className="admin-grid">
         {catalogTab === 'jobs' && <>
@@ -133,6 +192,37 @@ export function AdminCatalogPage() {
           <div className="admin-list">{jobs.map((job) => <article className={`admin-item ${!job.isActive ? 'is-inactive' : ''}`} key={job.jobPositionId}><div><strong>{job.name}</strong><span className="code-label">{job.code} · {job.category}{job.isActive ? '' : ' · Đã vô hiệu hóa'}</span>{job.warnings?.map((warning) => <small className="notice warning compact" key={warning}>{warning}</small>)}</div><button className="button button-quiet" onClick={() => { setSelectedJobId(String(job.jobPositionId)); editJob(job) }}>Sửa</button></article>)}</div>
         </section>
         </>}
+        {catalogTab === 'alternatives' && (
+        <section className="panel admin-panel" style={{ gridColumn: '1 / -1' }}>
+          <h2>Nhóm kỹ năng thay thế (OR)</h2>
+          <form className="admin-form" onSubmit={createAlternativeGroup}>
+            <label>Mã nhóm<input maxLength={60} value={alternativeGroupForm.code} onChange={(event) => setAlternativeGroupForm({ ...alternativeGroupForm, code: event.target.value })} required /></label>
+            <label>Tên nhóm<input maxLength={120} value={alternativeGroupForm.name} onChange={(event) => setAlternativeGroupForm({ ...alternativeGroupForm, name: event.target.value })} required /></label>
+            <label className="admin-wide">Mô tả<textarea maxLength={500} value={alternativeGroupForm.description} onChange={(event) => setAlternativeGroupForm({ ...alternativeGroupForm, description: event.target.value })} /></label>
+            <div className="admin-actions"><button className="button button-primary" disabled={busy}>Thêm nhóm</button></div>
+          </form>
+          <div className="admin-form admin-link-select">
+            <label>Nhóm<select value={selectedAlternativeGroupId} onChange={(event) => setSelectedAlternativeGroupId(event.target.value)}>{alternativeGroups.map((group) => <option key={group.groupId} value={group.groupId}>{group.name}</option>)}</select></label>
+            <label>Kỹ năng<select value={selectedSkillId} onChange={(event) => setSelectedSkillId(event.target.value)}><option value="">Chọn kỹ năng</option>{activeSkills.map((skill) => <option key={skill.skillId} value={skill.skillId}>{skill.name}</option>)}</select></label>
+            <button type="button" className="button button-primary" onClick={addAlternativeMember} disabled={busy}>Thêm vào nhóm</button>
+          </div>
+          {(() => {
+            const group = alternativeGroups.find((item) => String(item.groupId) === String(selectedAlternativeGroupId))
+            if (!group) return <p className="empty-state">Chưa có nhóm kỹ năng thay thế.</p>
+            return (
+              <div className="admin-list">
+                {group.skills.map((skill) => (
+                  <article className="admin-item" key={skill.skillId}>
+                    <div><strong>{skill.skillName}</strong><span className="code-label">{skill.skillCode}</span></div>
+                    <button type="button" className="text-button danger-text" onClick={() => removeAlternativeMember(skill)}>Gỡ</button>
+                  </article>
+                ))}
+                {group.skills.length === 0 && <p className="empty-state">Nhóm này chưa có kỹ năng thay thế.</p>}
+              </div>
+            )
+          })()}
+        </section>
+        )}
 
         {catalogTab === 'skills' && <>
         <section id="skills" className="panel admin-panel"><h2>Kỹ năng</h2>

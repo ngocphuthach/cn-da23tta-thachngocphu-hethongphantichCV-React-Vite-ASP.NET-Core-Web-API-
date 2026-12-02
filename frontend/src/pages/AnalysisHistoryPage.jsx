@@ -147,10 +147,10 @@ export function AnalysisHistoryPage() {
                 <Line
                   type="monotone"
                   dataKey="score"
-                  stroke="#2B50F5"
+                  stroke="#146b57"
                   strokeWidth={3}
-                  dot={{ r: 5, fill: '#2B50F5', strokeWidth: 2, stroke: '#fff' }}
-                  activeDot={{ r: 7, fill: '#00D2FF', stroke: '#2B50F5', strokeWidth: 2 }}
+                  dot={{ r: 5, fill: '#146b57', strokeWidth: 2, stroke: '#fff' }}
+                  activeDot={{ r: 7, fill: '#B5E77D', stroke: '#146b57', strokeWidth: 2 }}
                   isAnimationActive={!reducedMotion}
                   animationDuration={800}
                 />
@@ -186,7 +186,7 @@ export function AnalysisHistoryPage() {
             </Link>
           </div>
         ) : (
-          <div className="saas-card table-panel" style={{ overflow: 'hidden' }}>
+          <div className="saas-card table-panel" style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.86rem' }}>
               <thead>
                 <tr style={{ background: '#F8FAFC', borderBottom: '1px solid var(--line)' }}>
@@ -221,7 +221,7 @@ export function AnalysisHistoryPage() {
                           <AlertCircleIcon size={12} /> Lỗi
                         </span>
                       ) : (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 9px', borderRadius: 999, fontSize: '0.74rem', fontWeight: 700, color: '#2563EB', background: '#EFF6FF', border: '1px solid #BFDBFE' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 9px', borderRadius: 999, fontSize: '0.74rem', fontWeight: 700, color: '#4e6425', background: '#f0f4dc', border: '1px solid #cce0a4' }}>
                           <RefreshCwIcon size={12} className="spin" /> Đang xử lý
                         </span>
                       )}

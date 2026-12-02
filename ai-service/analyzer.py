@@ -5,6 +5,7 @@ from __future__ import annotations
 import inspect
 import json
 import logging
+import math
 import re
 import sys
 import time
@@ -37,6 +38,10 @@ MAX_CV_BYTES = 5 * 1024 * 1024
 MAX_CV_TEXT_CHARS = 30_000
 MAX_REQUIREMENTS_CHARS = 40_000
 MAX_PDF_PAGES = 50
+MAX_OCR_PAGES = 10
+OCR_TIMEOUT_SECONDS = 12
+OCR_MAX_PIXELS = 20_000_000
+OCR_MIN_PAGE_TEXT_CHARS = 120
 MAX_DOCX_ARCHIVE_ENTRIES = 2000
 MAX_DOCX_UNCOMPRESSED_BYTES = 20 * 1024 * 1024
 MAX_DOCX_DOCUMENT_XML_BYTES = 10 * 1024 * 1024
@@ -121,6 +126,51 @@ class AnalyzerDependencyError(AnalysisError):
     """A required local document parsing dependency is unavailable."""
 
 
+def _ocr_pdf_page(page, pymupdf) -> str:
+    try:
+        from PIL import Image
+        import pytesseract
+    except ImportError as exc:
+        raise AnalyzerDependencyError(
+            "Thiếu Pillow hoặc pytesseract. Hãy cài các package trong ai-service/requirements.txt."
+        ) from exc
+
+    width = float(page.rect.width)
+    height = float(page.rect.height)
+    if width <= 0 or height <= 0:
+        raise InvalidCVError("Kích thước trang PDF không hợp lệ.")
+    scale = min(2.0, math.sqrt(OCR_MAX_PIXELS / (width * height)))
+    if scale < 0.25:
+        raise InvalidCVError("Kích thước trang PDF vượt quá giới hạn OCR an toàn.")
+
+    try:
+        pixmap = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
+        with Image.open(BytesIO(pixmap.tobytes("png"))) as image:
+            return pytesseract.image_to_string(
+                image,
+                lang="vie+eng",
+                config="--psm 6",
+                timeout=OCR_TIMEOUT_SECONDS,
+            )
+    except pytesseract.TesseractNotFoundError as exc:
+        raise AnalyzerDependencyError(
+            "Không tìm thấy Tesseract OCR hoặc bộ ngôn ngữ tiếng Việt."
+        ) from exc
+    except pytesseract.TesseractError as exc:
+        detail = str(exc).casefold()
+        if (
+            "traineddata" in detail
+            or "error opening data file" in detail
+            or "failed loading language" in detail
+        ):
+            raise AnalyzerDependencyError(
+                "Thiếu gói ngôn ngữ Tesseract OCR (vie/eng)."
+            ) from exc
+        raise InvalidCVError("Không thể đọc nội dung OCR của trang PDF.") from exc
+    except (RuntimeError, OSError) as exc:
+        raise InvalidCVError("Không thể đọc nội dung OCR của trang PDF.") from exc
+
+
 def extract_pdf_text(content: bytes) -> str:
     try:
         import pymupdf
@@ -133,8 +183,30 @@ def extract_pdf_text(content: bytes) -> str:
         with pymupdf.open(stream=content, filetype="pdf") as document:
             if len(document) > MAX_PDF_PAGES:
                 raise InvalidCVError(f"File PDF vượt quá giới hạn {MAX_PDF_PAGES} trang.")
-            text = "\n".join(page.get_text("text") for page in document)
-    except InvalidCVError:
+            page_data = []
+            ocr_page_count = 0
+            for page in document:
+                page_text = page.get_text("text")
+                needs_ocr = (
+                    len(page_text.strip()) < OCR_MIN_PAGE_TEXT_CHARS
+                    and bool(page.get_images(full=True))
+                )
+                if needs_ocr:
+                    ocr_page_count += 1
+                    if ocr_page_count > MAX_OCR_PAGES:
+                        raise InvalidCVError(
+                            f"File PDF vượt quá giới hạn OCR {MAX_OCR_PAGES} trang."
+                        )
+                page_data.append((page, page_text, needs_ocr))
+
+            parts = []
+            for page, page_text, needs_ocr in page_data:
+                if needs_ocr:
+                    page_text = f"{page_text}\n{_ocr_pdf_page(page, pymupdf)}"
+                if page_text.strip():
+                    parts.append(page_text)
+            text = "\n".join(parts)
+    except (AnalyzerDependencyError, InvalidCVError):
         raise
     except Exception as exc:
         raise InvalidCVError("Không đọc được nội dung PDF.") from exc
@@ -142,7 +214,7 @@ def extract_pdf_text(content: bytes) -> str:
     text = re.sub(r"[\u00a0\u2007\u202f\u200b]", " ", text)
     if not text.strip():
         raise InvalidCVError(
-            "PDF không có text trích xuất được; CV dạng ảnh cần OCR, hiện chưa hỗ trợ."
+            "Không thể trích xuất văn bản từ PDF, kể cả sau OCR. Hãy tải PDF rõ nét hoặc DOCX."
         )
     return text.strip()
 
@@ -319,6 +391,8 @@ _EXPLICIT_SKILL_ALIASES: dict[str, str] = {
     "tsql": "sql-server",
     "sql-server": "sql-server",
     "rest api": "rest-api",
+    "rest apis": "rest-api",
+    "restful apis": "rest-api",
     "restful api": "rest-api",
     "restful": "rest-api",
     "rest-api": "rest-api",
@@ -475,41 +549,44 @@ def _strip_accents_lower(text: str) -> str:
     return "".join(ch for ch in normalized if not unicodedata.combining(ch))
 
 
+def _is_blocked_cross_tech_resolution(combined: str, target_code: str) -> bool:
+    for forbidden_marker, blocked_target in _BLOCKED_ALIAS_PATTERNS:
+        if forbidden_marker in combined and target_code == blocked_target:
+            # Never resolve ASP.NET Framework -> aspnet-core, React Native -> react, JavaScript -> java
+            if blocked_target == "aspnet-core" and "core" not in combined:
+                return True
+            if blocked_target == "react" and not re.search(r"\breact\b(?!\s*native)", combined):
+                return True
+            if blocked_target == "java":
+                return True
+    return False
+
+
 def _resolve_catalog_skill_code(
     raw_code: str,
     raw_name: str,
     skills_by_code: dict[str, str],
 ) -> str | None:
     """Resolve an exact catalog code or unambiguous alias without cross-tech fuzzy matching."""
-    if raw_code in skills_by_code:
-        return raw_code
-
     folded_code = _strip_accents_lower(raw_code).strip()
     folded_name = _strip_accents_lower(raw_name).strip()
     combined = f"{folded_code} {folded_name}".strip()
 
-    for forbidden_marker, blocked_target in _BLOCKED_ALIAS_PATTERNS:
-        if forbidden_marker in combined and blocked_target in skills_by_code:
-            # Never resolve ASP.NET Framework -> aspnet-core, React Native -> react, JavaScript -> java
-            if blocked_target != "aspnet-core" or "core" not in combined:
-                if blocked_target != "react" or re.search(r"\breact\b(?!\s*native)", combined):
-                    pass
-            if blocked_target == "aspnet-core" and "framework" in combined:
-                return None
-            if blocked_target == "react" and "native" in combined:
-                return None
-            if blocked_target == "java" and ("javascript" in combined or "ecmascript" in combined):
-                return None
+    if raw_code in skills_by_code and not _is_blocked_cross_tech_resolution(combined, raw_code):
+        return raw_code
 
     # Exact case-insensitive match against active catalog codes or names
     for code, name in skills_by_code.items():
-        if folded_code == code.casefold() or folded_name == _strip_accents_lower(name).strip():
+        if (
+            folded_code == code.casefold()
+            or folded_name == _strip_accents_lower(name).strip()
+        ) and not _is_blocked_cross_tech_resolution(combined, code):
             return code
 
     # Explicit unambiguous alias dictionary lookup
     for candidate in (folded_code, folded_name):
         mapped = _EXPLICIT_SKILL_ALIASES.get(candidate)
-        if mapped and mapped in skills_by_code:
+        if mapped and mapped in skills_by_code and not _is_blocked_cross_tech_resolution(combined, mapped):
             return mapped
 
     return None

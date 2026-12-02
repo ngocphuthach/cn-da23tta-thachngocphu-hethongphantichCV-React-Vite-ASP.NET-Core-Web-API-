@@ -9,7 +9,7 @@ import { ApiError } from '../services/apiClient'
 import { useCountUp } from '../hooks/useCountUp'
 import { useReducedMotion } from '../hooks/useReducedMotion'
 
-const CHART_COLORS = ['#514DFF', '#20A88A', '#E3A83C', '#EC6B79', '#49A5CE']
+const CHART_COLORS = ['#146b57', '#20A88A', '#E3A83C', '#EC6B79', '#49A5CE']
 
 function messageFor(error) {
   return error instanceof ApiError ? error.payload?.message || 'Không thể tải bảng điều khiển.' : 'Không thể kết nối máy chủ.'
@@ -89,7 +89,7 @@ export function AdminDashboardPage() {
 
       <section className="panel admin-panel admin-chart-panel admin-ranking-chart">
         <h2>Top nghề xếp hạng đầu</h2><p className="muted">Số lần đứng đầu trong {stats.scannedCompletedAnalyses} kết quả phân tích hoàn tất gần nhất.</p>
-        {stats.topJobs.length === 0 ? <div className="empty-state">Chưa có dữ liệu.</div> : <div className="admin-chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={stats.topJobs} layout="vertical" margin={{ left: 14, right: 24, top: 5, bottom: 5 }}><CartesianGrid strokeDasharray="3 3" horizontal={false} /><XAxis type="number" allowDecimals={false} /><YAxis type="category" dataKey="jobPositionName" width={170} tick={{ fontSize: 12 }} /><Tooltip formatter={(value) => [`${value} lượt`, 'Số lần xếp đầu']} /><Bar dataKey="count" name="Số lần xếp đầu" fill="#514DFF" radius={[0, 6, 6, 0]} isAnimationActive={!reducedMotion} animationDuration={550} /></BarChart></ResponsiveContainer></div>}
+        {stats.topJobs.length === 0 ? <div className="empty-state">Chưa có dữ liệu.</div> : <div className="admin-chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={stats.topJobs} layout="vertical" margin={{ left: 14, right: 24, top: 5, bottom: 5 }}><CartesianGrid strokeDasharray="3 3" horizontal={false} /><XAxis type="number" allowDecimals={false} /><YAxis type="category" dataKey="jobPositionName" width={170} tick={{ fontSize: 12 }} /><Tooltip formatter={(value) => [`${value} lượt`, 'Số lần xếp đầu']} /><Bar dataKey="count" name="Số lần xếp đầu" fill="#146b57" radius={[0, 6, 6, 0]} isAnimationActive={!reducedMotion} animationDuration={550} /></BarChart></ResponsiveContainer></div>}
       </section>
     </>}
   </section>

@@ -17,10 +17,12 @@ import {
   ClockIcon,
   XIcon,
   BriefcaseIcon,
+  ShieldCheckIcon,
 } from '../components/Icons'
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024
 const MAX_MANUAL_TEXT = 30_000
+const FILE_ACCEPT = ['pdf', 'docx']
 const CV_WRITING_TIPS = [
   'Mô tả kinh nghiệm bằng hành động cụ thể và nêu rõ phần việc bạn đảm nhận.',
   'Ghi kỹ năng gắn liền với dự án hoặc bài toán thực tế đã giải quyết.',
@@ -36,6 +38,13 @@ const MANUAL_FIELDS = [
 ]
 const EMPTY_MANUAL = { title: '', education: '', skills: '', experience: '', projects: '', objective: '' }
 
+function isSupportedFile(candidate) {
+  const extension = candidate?.name?.split('.').pop()?.toLowerCase()
+  return FILE_ACCEPT.includes(extension)
+    && candidate.size > 0
+    && candidate.size <= MAX_FILE_BYTES
+}
+
 export function MyCvsPage() {
   const { token } = useAuth()
   const navigate = useNavigate()
@@ -49,6 +58,7 @@ export function MyCvsPage() {
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [file, setFile] = useState(null)
+  const [uploadedFileCvId, setUploadedFileCvId] = useState(null)
   const [analysisMessage, setAnalysisMessage] = useState('')
   const [manual, setManual] = useState(EMPTY_MANUAL)
   const [manualSaving, setManualSaving] = useState(false)
@@ -62,6 +72,15 @@ export function MyCvsPage() {
   const [activeAnalysisId, setActiveAnalysisId] = useState(null)
   const [baseTab, setBaseTab] = useState('upload') // 'upload' | 'manual'
   const activeTab = searchParams.get('tab') === 'recruiter' ? 'recruiter' : baseTab
+  const activeAnalysisStatus = workingCvId ? statuses[workingCvId] || 'Pending' : null
+  const [filePreviewUrl, setFilePreviewUrl] = useState('')
+
+  useEffect(
+    () => () => {
+      if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl)
+    },
+    [filePreviewUrl],
+  )
 
   // Recruiter matching state
   const [matchCvId, setMatchCvId] = useState('')
@@ -74,6 +93,7 @@ export function MyCvsPage() {
   const [jobMatches, setJobMatches] = useState([])
 
   const activeJobRef = useRef(null)
+  const fileInputRef = useRef(null)
   const cancelDeleteRef = useRef(null)
   const confirmDeleteRef = useRef(null)
   const reducedMotion = useReducedMotion()
@@ -83,8 +103,27 @@ export function MyCvsPage() {
       setSearchParams({ tab: 'recruiter' }, { replace: true })
       return
     }
+
     setBaseTab(tab)
     setSearchParams({}, { replace: true })
+  }
+
+  function selectFile(nextFile) {
+    if (!nextFile) return
+    if (uploading || workingCvId) return
+    if (!isSupportedFile(nextFile)) {
+      setError('Chỉ nhận file PDF hoặc DOCX có dung lượng tối đa 5 MB.')
+      setFile(null)
+      setUploadedFileCvId(null)
+      setFilePreviewUrl('')
+      return
+    }
+    setError('')
+    setFile(nextFile)
+    setUploadedFileCvId(null)
+    setFilePreviewUrl(nextFile.name.split('.').pop()?.toLowerCase() === 'pdf'
+      ? URL.createObjectURL(nextFile)
+      : '')
   }
 
   const refresh = useCallback(async () => {
@@ -100,8 +139,8 @@ export function MyCvsPage() {
       setJobMatches(matches)
       setSelectedPostingId((current) => current || String(jobs[0]?.employerJobPostingId || ''))
       setCvs(items)
-      if (items.length > 0 && !matchCvId) {
-        setMatchCvId(items[0].cvId)
+      if (items.length > 0) {
+        setMatchCvId((current) => current || items[0].cvId)
       }
       const pairs = await Promise.all(items.map(async (cv) => {
         try {
@@ -121,7 +160,7 @@ export function MyCvsPage() {
       }
     } catch (requestError) { setError(getFriendlyError(requestError)) }
     finally { setLoading(false) }
-  }, [token, matchCvId])
+  }, [token])
 
   useEffect(() => {
     if (!activeAnalysisId || !workingCvId) return undefined
@@ -236,7 +275,7 @@ export function MyCvsPage() {
       setWorkingCvId(null)
       setStatuses((current) => ({ ...current, [cvId]: '' }))
       setAnalysisMessage('CV vẫn nằm trong danh sách. Bạn có thể xem lịch sử hoặc thử phân tích lại khi phù hợp.')
-      await refresh()
+      await refresh().catch(() => {})
       setError(getFriendlyError(requestError))
     }
   }
@@ -286,9 +325,12 @@ export function MyCvsPage() {
     setError('')
     setInfo('')
     if (!file) { setError('Vui lòng chọn file CV.'); return }
-    const extension = file.name.split('.').pop()?.toLowerCase()
-    if (!['pdf', 'docx'].includes(extension) || file.size > MAX_FILE_BYTES || file.size === 0) {
+    if (!isSupportedFile(file)) {
       setError('Chỉ nhận file PDF hoặc DOCX có dung lượng tối đa 5 MB.')
+      return
+    }
+    if (uploadedFileCvId) {
+      await runAnalysis(uploadedFileCvId)
       return
     }
     setUploading(true)
@@ -298,7 +340,7 @@ export function MyCvsPage() {
       setCvs((current) => [uploadedCv, ...current])
       setStatuses((current) => ({ ...current, [uploadedCv.cvId]: '' }))
       setMatchCvId(uploadedCv.cvId)
-      setFile(null)
+      setUploadedFileCvId(uploadedCv.cvId)
       formElement.reset()
       setInfo('Tải CV thành công! Đang bắt đầu gửi đến AI phân tích…')
     } catch (requestError) {
@@ -312,13 +354,8 @@ export function MyCvsPage() {
     setDraggingFile(false)
     const droppedFile = event.dataTransfer.files?.[0]
     if (!droppedFile) return
-    const extension = droppedFile.name.split('.').pop()?.toLowerCase()
-    if (!['pdf', 'docx'].includes(extension) || droppedFile.size > MAX_FILE_BYTES || droppedFile.size === 0) {
-      setError('Chỉ nhận file PDF hoặc DOCX có dung lượng tối đa 5 MB.')
-      return
-    }
-    setError('')
-    setFile(droppedFile)
+    if (uploading || workingCvId) return
+    selectFile(droppedFile)
   }
 
   function updateManual(field, value) {
@@ -385,6 +422,9 @@ export function MyCvsPage() {
     try {
       await cvService.deleteCv(token, cv.cvId)
       setCvs((current) => current.filter((item) => item.cvId !== cv.cvId))
+      setJobMatches((current) => current.filter((item) => item.cvId !== cv.cvId))
+      setMatchCvId((current) => (current === cv.cvId ? '' : current))
+      setUploadedFileCvId((current) => (current === cv.cvId ? '' : current))
       setInfo('Đã xóa CV thành công.')
     } catch (requestError) { setError(getFriendlyError(requestError)) }
     finally { setDeleteTarget(null) }
@@ -416,9 +456,10 @@ export function MyCvsPage() {
       {info && <div className="notice success" role="status"><CheckCircleIcon size={18} /> {info}</div>}
 
       {/* Live AI Analysis Banner */}
-      {workingCvId && (
+      {workingCvId && activeTab !== 'upload' && (
         <AiScanningPanel
           mode="cv"
+          status={activeAnalysisStatus}
           message={analysisMessage}
           tip={reducedMotion ? CV_WRITING_TIPS[0] : CV_WRITING_TIPS[tipIndex]}
         />
@@ -449,7 +490,7 @@ export function MyCvsPage() {
           role="tab"
           aria-selected={activeTab === 'recruiter'}
           className={`tab-pill ${activeTab === 'recruiter' ? 'tab-pill-active' : ''}`}
-          style={{ color: activeTab === 'recruiter' ? 'var(--primary)' : '#4338CA', fontWeight: 800 }}
+          style={{ color: activeTab === 'recruiter' ? 'var(--primary)' : '#17372f', fontWeight: 800 }}
           onClick={() => selectTab('recruiter')}
         >
           <BriefcaseIcon size={16} /> So khớp theo yêu cầu tuyển dụng
@@ -459,51 +500,115 @@ export function MyCvsPage() {
       {/* TAB 1: Upload Zone */}
       {activeTab === 'upload' && (
         <section
-          className={`saas-card upload-panel laser-container ${draggingFile ? 'is-dragging' : ''}`}
-          style={{ marginBottom: 28 }}
+          className={`cc-document-workspace ${draggingFile ? 'is-dragging' : ''}`}
+          aria-label="Không gian tải và phân tích CV"
           onDragEnter={(e) => { e.preventDefault(); setDraggingFile(true) }}
           onDragOver={(e) => e.preventDefault()}
           onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDraggingFile(false) }}
           onDrop={handleFileDrop}
         >
-          {(uploading || workingCvId) && <div className="laser-scanner-beam" />}
-          
-          <div className="drop-icon">
-            <UploadCloudIcon size={30} />
-          </div>
-          
-          <h2 style={{ fontSize: '1.25rem', marginBottom: 6 }}>Kéo thả CV của bạn vào đây</h2>
-          <p className="muted" style={{ maxWidth: 520, margin: '0 auto 18px', fontSize: '0.88rem' }}>
-            Hỗ trợ định dạng <strong>.PDF</strong> hoặc <strong>.DOCX</strong> (tối đa 5 MB). Hệ thống tự động che email và số điện thoại trước khi phân tích để bảo vệ quyền riêng tư.
-          </p>
-
-          {file && (
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '8px 16px', background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: 12, marginBottom: 18 }}>
-              <FileTextIcon size={18} color="var(--primary)" />
-              <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{file.name}</span>
-              <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>({formatFileSize(file.size)})</span>
-              <button type="button" onClick={() => setFile(null)} style={{ background: 'none', border: 0, padding: 2, cursor: 'pointer', color: 'var(--muted)' }} title="Bỏ chọn file">
-                <XIcon size={16} />
-              </button>
+          <div className="cc-document-preview">
+            <div className="cc-preview-heading">
+              <span className="cc-eyebrow">DOCUMENT PREVIEW</span>
+              <span className="cc-file-limit">PDF · DOCX / 5 MB</span>
             </div>
-          )}
+            {filePreviewUrl ? (
+              <iframe className="cc-preview-frame" title={`Xem trước ${file.name}`} src={filePreviewUrl} />
+            ) : (
+              <div className={`cc-preview-placeholder ${file ? 'has-document' : ''}`} aria-live="polite">
+                <div className="cc-paper-sample" aria-hidden="true">
+                  <div className="cc-paper-mark" />
+                  <span />
+                  <span />
+                  <span className="short" />
+                  <b />
+                  <span />
+                  <span className="short" />
+                  <b />
+                  <span />
+                  <span />
+                </div>
+                <div className="cc-preview-placeholder-copy">
+                  <FileTextIcon size={22} />
+                  <strong>{file ? 'Đã nhận tài liệu' : 'Bản xem trước sẽ xuất hiện tại đây'}</strong>
+                  <span>{file ? 'Tài liệu DOCX đã sẵn sàng để phân tích.' : 'Chọn hoặc kéo thả CV để bắt đầu.'}</span>
+                </div>
+              </div>
+            )}
+            {workingCvId && (
+              <div className={`cc-preview-scan-state ${activeAnalysisStatus === 'Pending' ? 'is-pending' : 'is-processing'}`} role="status" aria-live="polite">
+                <span className="cc-status-indicator" />
+                <span>{activeAnalysisStatus === 'Pending' ? 'Đang chờ backend xử lý' : 'Backend đang phân tích hồ sơ'}</span>
+              </div>
+            )}
+          </div>
 
-          <form onSubmit={uploadAndAnalyze} style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <label className="button button-quiet" style={{ cursor: 'pointer' }}>
-              <span>{file ? 'Đổi file khác' : 'Chọn file từ máy'}</span>
-              <input
-                aria-label="Chọn file CV"
-                type="file"
-                style={{ display: 'none' }}
-                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                onChange={(event) => setFile(event.target.files?.[0] || null)}
-              />
-            </label>
-            <button className="button button-primary" disabled={uploading || Boolean(workingCvId) || !file}>
-              <SparklesIcon size={16} />
-              {uploading ? 'Đang tải lên…' : 'Phân tích CV ngay'}
-            </button>
-          </form>
+          <div className="cc-upload-controls">
+            <div>
+              <span className="cc-eyebrow">DOCUMENT INTELLIGENCE WORKSPACE</span>
+              <h2>Tải lên và phân tích CV</h2>
+              <p className="cc-upload-intro">
+                Hồ sơ được lưu an toàn trong tài khoản của bạn. Email và số điện thoại được ẩn danh trước khi phân tích.
+              </p>
+            </div>
+
+            <ol className="cc-upload-stepper" aria-label="Các bước phân tích CV">
+              {['Tải tài liệu', 'Kiểm tra', 'Phân tích', 'Kết quả'].map((step, index) => {
+                const currentStep = uploading ? 0 : workingCvId ? 2 : file ? 1 : 0
+                const isComplete = index < currentStep
+                return (
+                  <li key={step} className={index === currentStep ? 'is-current' : isComplete ? 'is-complete' : ''} aria-current={index === currentStep ? 'step' : undefined}>
+                    <span>{isComplete ? <CheckCircleIcon size={14} /> : index + 1}</span>
+                    <small>{step}</small>
+                  </li>
+                )
+              })}
+            </ol>
+
+            <form onSubmit={uploadAndAnalyze} className="cc-upload-form">
+              <label className={`cc-dropzone ${file ? 'has-file' : ''}`} htmlFor="cv-document-input">
+                <span className="cc-dropzone-icon"><UploadCloudIcon size={20} /></span>
+                <span className="cc-dropzone-copy">
+                  <strong>{draggingFile ? 'Thả tài liệu để tải lên' : file ? 'Chọn tài liệu khác' : 'Kéo thả CV vào đây'}</strong>
+                  <small>hoặc chọn file PDF / DOCX · tối đa 5 MB</small>
+                </span>
+                <span className="cc-browse-button">Duyệt file</span>
+                <input
+                  id="cv-document-input"
+                  ref={fileInputRef}
+                  aria-label="Chọn file CV"
+                  type="file"
+                  className="cc-file-input"
+                  disabled={uploading || Boolean(workingCvId)}
+                  accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  onChange={(event) => selectFile(event.target.files?.[0])}
+                />
+              </label>
+
+              {file && (
+                <div className="cc-selected-file">
+                  <FileTextIcon size={17} />
+                  <span><strong>{file.name}</strong><small>{formatFileSize(file.size)}</small></span>
+                  <button type="button" aria-label="Bỏ chọn file" disabled={uploading || Boolean(workingCvId)} onClick={() => { setFile(null); setUploadedFileCvId(null); setFilePreviewUrl(''); if (fileInputRef.current) fileInputRef.current.value = '' }}>
+                    <XIcon size={16} />
+                  </button>
+                </div>
+              )}
+
+              <div className="cc-upload-actions">
+                <button className="button button-primary" disabled={uploading || Boolean(workingCvId) || !file}>
+                  <SparklesIcon size={16} />
+                  {uploading ? 'Đang tải lên…' : uploadedFileCvId ? 'Thử phân tích lại' : 'Phân tích CV'}
+                </button>
+                <span>PDF và DOCX · tối đa 5 MB</span>
+              </div>
+            </form>
+
+            <div className="cc-privacy-note">
+              <ShieldCheckIcon size={16} />
+              <span>Email và số điện thoại được ẩn danh trước khi nội dung được gửi đến AI.</span>
+            </div>
+          </div>
         </section>
       )}
 
@@ -726,9 +831,9 @@ export function MyCvsPage() {
                   gap: 20,
                   flexWrap: 'wrap',
                   padding: '24px',
-                  background: 'linear-gradient(135deg, rgba(238, 242, 255, 0.9), #fff)',
+                  background: 'linear-gradient(135deg, rgba(231, 244, 233, 0.85), #fff)',
                   borderRadius: 16,
-                  border: '1px solid #C7D2FE',
+                  border: '1px solid #b9e6cb',
                   marginBottom: 20,
                 }}
               >
@@ -1031,7 +1136,7 @@ export function MyCvsPage() {
                         </span>
                       )}
                       {(status === 'Pending' || status === 'Processing' || active) && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 999, fontSize: '0.74rem', fontWeight: 700, color: '#2563EB', background: '#EFF6FF', border: '1px solid #BFDBFE' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 999, fontSize: '0.74rem', fontWeight: 700, color: '#4e6425', background: '#f0f4dc', border: '1px solid #cce0a4' }}>
                           <RefreshCwIcon size={13} className="spin" /> Đang phân tích...
                         </span>
                       )}
@@ -1068,7 +1173,7 @@ export function MyCvsPage() {
 
                       <button
                         className="button button-quiet"
-                        style={{ minHeight: 38, fontSize: '0.82rem', borderColor: '#C7D2FE', color: 'var(--primary)' }}
+                        style={{ minHeight: 38, fontSize: '0.82rem', borderColor: '#b9e6cb', color: 'var(--primary)' }}
                         onClick={() => {
                           setMatchCvId(cv.cvId)
                           selectTab('recruiter')

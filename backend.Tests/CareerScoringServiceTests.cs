@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CvAdvisor.Api.Models.Entities;
 using CvAdvisor.Api.Services;
 using Xunit;
 
@@ -267,5 +268,133 @@ public sealed class CareerScoringServiceTests
         Assert.Equal(1L, legacyDto.CatalogVersion);
         Assert.Equal("weighted-skills-v2", v2Dto.AlgorithmVersion);
         Assert.Equal(2L, v2Dto.CatalogVersion);
+    }
+
+    [Fact]
+    public void AlternativeSkillGroupCountsOnce_WhenMultipleMembersAreVerified()
+    {
+        var positions = new[]
+        {
+            new CareerJobPositionSnapshot("cloud-role", "Cloud Role",
+            [
+                new CareerJobSkillSnapshot("aws", "AWS", 5, true),
+                new CareerJobSkillSnapshot("azure", "Azure", 5, true),
+                new CareerJobSkillSnapshot("gcp", "GCP", 5, true),
+                new CareerJobSkillSnapshot("linux", "Linux", 5, true),
+            ]),
+        };
+        var groups = new[]
+        {
+            new AlternativeSkillGroupSnapshot(
+                "cloud-platform",
+                "Nền tảng đám mây thay thế",
+                ["aws", "azure", "gcp"]),
+        };
+        var verified = new HashSet<string>(StringComparer.Ordinal) { "aws", "azure", "gcp", "linux" };
+
+        var ranking = _service.ScorePositions(positions, verified, groups);
+
+        Assert.Equal(100m, ranking[0].BackendFitScore);
+        Assert.Equal(10m, ranking[0].TotalWeight);
+        Assert.Equal(10m, ranking[0].MatchedWeight);
+    }
+
+    [Fact]
+    public void AlternativeSkillGroupDoesNotCountUnverifiedMember()
+    {
+        var positions = new[]
+        {
+            new CareerJobPositionSnapshot("cloud-role", "Cloud Role",
+            [
+                new CareerJobSkillSnapshot("aws", "AWS", 5, true),
+                new CareerJobSkillSnapshot("azure", "Azure", 5, true),
+            ]),
+        };
+        var groups = new[]
+        {
+            new AlternativeSkillGroupSnapshot(
+                "cloud-platform",
+                "Nền tảng đám mây thay thế",
+                ["aws", "azure"]),
+        };
+        var verified = new HashSet<string>(StringComparer.Ordinal) { "azure" };
+
+        var ranking = _service.ScorePositions(positions, verified, groups);
+
+        Assert.Equal(100m, ranking[0].BackendFitScore);
+        Assert.Equal(5m, ranking[0].TotalWeight);
+        Assert.Equal(5m, ranking[0].MatchedWeight);
+    }
+
+    [Fact]
+    public void CareerReportPdfGeneratorProducesPdfWithVietnameseContent()
+    {
+        var cv = new Cv
+        {
+            CvId = Guid.NewGuid(),
+            Title = "CV Nguyễn Văn An",
+            SourceType = CvSourceType.Manual,
+        };
+        var analysis = new CvAnalysis
+        {
+            AnalysisId = Guid.NewGuid(),
+            CvId = cv.CvId,
+            Cv = cv,
+            Status = CvAnalysisStatus.Completed,
+            OverallScore = 82m,
+            CreatedAt = DateTime.UtcNow,
+            ResultJson = JsonSerializer.Serialize(new
+            {
+                careerRecommendations = new[]
+                {
+                    new { jobPositionName = "Kỹ sư dữ liệu", fitScore = 82 },
+                },
+                detectedSkills = new[]
+                {
+                    new { skillCode = "python", name = "Python", evidenceVerified = true },
+                },
+                cvImprovements = new[] { "Thêm số liệu định lượng vào dự án." },
+            }),
+        };
+
+        var pdf = new CareerReportPdfGenerator().Generate(
+            analysis,
+            cv,
+            75m,
+            [new CareerRoadmapPdfItem("python", "foundation", false)]);
+
+        Assert.NotEmpty(pdf);
+        Assert.Equal('%', (char)pdf[0]);
+        Assert.Equal('P', (char)pdf[1]);
+        Assert.Equal('D', (char)pdf[2]);
+        Assert.Equal('F', (char)pdf[3]);
+    }
+
+    [Fact]
+    public void AlternativeSkillGroup_DoesNotDoubleCountOverlappingGroups_AndDoesNotCollapseSingleMember()
+    {
+        var positions = new[]
+        {
+            new CareerJobPositionSnapshot("cloud-frontend", "Cloud Frontend",
+            [
+                new CareerJobSkillSnapshot("aws", "AWS", 5, true),
+                new CareerJobSkillSnapshot("azure", "Azure", 5, true),
+                new CareerJobSkillSnapshot("react", "React", 4, true),
+            ]),
+        };
+        var groups = new[]
+        {
+            new AlternativeSkillGroupSnapshot("cloud-a", "Cloud A", ["aws", "azure"]),
+            new AlternativeSkillGroupSnapshot("cloud-b", "Cloud B", ["aws"]),
+            new AlternativeSkillGroupSnapshot("frontend-framework", "Framework frontend", ["react"]),
+        };
+        var verified = new HashSet<string>(StringComparer.Ordinal) { "aws", "react" };
+
+        var ranking = _service.ScorePositions(positions, verified, groups);
+        Assert.Single(ranking);
+        // cloud-a collapses aws+azure (weight 5), cloud-b is skipped (consumed), react remains uncollapsed (weight 4) => total=9, matched=9
+        Assert.Equal(9m, ranking[0].TotalWeight);
+        Assert.Equal(9m, ranking[0].MatchedWeight);
+        Assert.Equal(100m, ranking[0].BackendFitScore);
     }
 }

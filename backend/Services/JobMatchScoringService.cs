@@ -185,11 +185,17 @@ public sealed class JobMatchScoringService
             unverifiedCriteria.Count);
 
         var enriched = JsonNode.Parse(aiJson)?.AsObject() ?? throw new InvalidDataException();
-        if (string.IsNullOrWhiteSpace(enriched["companyName"]?.GetValue<string>()))
+        var companyNameValue = (enriched["companyName"] as JsonValue)?.TryGetValue<string>(out var parsedCompany) == true
+            ? parsedCompany
+            : null;
+        if (string.IsNullOrWhiteSpace(companyNameValue))
         {
             enriched["companyName"] = fallbackCompanyName;
         }
-        if (string.IsNullOrWhiteSpace(enriched["positionTitle"]?.GetValue<string>()))
+        var positionTitleValue = (enriched["positionTitle"] as JsonValue)?.TryGetValue<string>(out var parsedPosition) == true
+            ? parsedPosition
+            : null;
+        if (string.IsNullOrWhiteSpace(positionTitleValue))
         {
             enriched["positionTitle"] = fallbackPositionTitle;
         }

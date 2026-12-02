@@ -8,10 +8,13 @@ import { AdminLayout } from './components/AdminLayout'
 import { AppLayout } from './components/AppLayout'
 import { PageSkeleton } from './components/PageSkeleton'
 import { usePageVisibility } from './hooks/usePageVisibility'
-import './App.css'
-import './motion.css'
-import './brand.css'
+import './styles/App.css'
+import './styles/motion.css'
+import './styles/brand.css'
+import './styles/career-studio.css'
 
+const CareerWorkspacePage = lazy(() => import('./pages/CareerWorkspacePage').then(m => ({default:m.CareerWorkspacePage})))
+const WorkspaceDashboard = lazy(() => import('./pages/CareerWorkspacePage').then(m => ({default:m.WorkspaceDashboard})))
 const HomePage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.HomePage })))
 const LoginPage = lazy(() => import('./pages/LoginPage').then((module) => ({ default: module.LoginPage })))
 const RegisterPage = lazy(() => import('./pages/RegisterPage').then((module) => ({ default: module.RegisterPage })))
@@ -40,6 +43,8 @@ function App() {
           <Route path="/register" element={<RegisterPage />} />
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
+              <Route path="/workspace" element={<WorkspaceDashboard />} />
+              <Route path="/career" element={<CareerWorkspacePage />} />
               <Route path="/cvs" element={<MyCvsPage />} />
               <Route path="/history" element={<AnalysisHistoryPage />} />
               <Route path="/profile" element={<ProfilePage />} />

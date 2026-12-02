@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { normalizeAnalysisDisplay } from './analysisView.js'
+import { normalizeAnalysisDisplay } from '../src/utils/analysisView.js'
 
 test('preserves Backend ranking order even when optional-only second role has higher raw score', () => {
   const analysis = {

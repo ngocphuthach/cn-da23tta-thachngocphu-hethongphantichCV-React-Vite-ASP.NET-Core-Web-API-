@@ -79,6 +79,26 @@ public sealed class AiServiceClient(HttpClient httpClient, IOptions<AiServiceOpt
         return await SendForJsonAsync(request, cancellationToken);
     }
 
+    public async Task<AiServiceResponse> QualityFileAsync(Stream stream, string extension, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "quality-file");
+        using var multipart = new MultipartFormDataContent();
+        using var file = new StreamContent(stream);
+        file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        multipart.Add(file, "file", $"cv{extension}");
+        request.Content = multipart;
+        return await SendForJsonAsync(request, ct);
+    }
+
+    public async Task<AiServiceResponse> QualityTextAsync(CvAdvisor.Api.Models.Cvs.ManualCvContentDto content, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "quality-text")
+        {
+            Content = JsonContent.Create(new { content.Education, content.Skills, content.Experience, content.Projects, content.Objective }, options: JsonOptions),
+        };
+        return await SendForJsonAsync(request, ct);
+    }
+
     private static object ToAiCatalog(CareerCatalogSnapshot catalog) => new
     {
         skills = catalog.Skills.Select(skill => new { skill.Code, skill.Name }),

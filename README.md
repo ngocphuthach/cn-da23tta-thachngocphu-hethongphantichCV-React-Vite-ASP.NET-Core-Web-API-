@@ -1,198 +1,131 @@
-# Career Compass — Hệ Thống Phân Tích CV Và Tư Vấn Nghề Nghiệp
+# Career Compass — Hệ thống Phân tích CV & Định hướng Nghề nghiệp CNTT
 
-Ứng dụng web hỗ trợ ứng viên ngành Công nghệ Thông tin quản lý hồ sơ CV, trích xuất năng lực dựa trên bằng chứng văn bản, tính điểm mức độ phù hợp theo danh mục nghề nghiệp và đối chiếu trực tiếp với yêu cầu tuyển dụng của doanh nghiệp.
-
----
-
-## Thông Tin Đồ Án
-
-| Thông tin | Chi tiết |
-| :--- | :--- |
-| **Tên đề tài** | Xây dựng hệ thống phân tích CV và tư vấn nghề nghiệp |
-| **Sinh viên thực hiện** | Thạch Ngọc Phú |
-| **MSSV** | `110123039` |
-| **Lớp** | `DA23TTA` |
-| **Giảng viên hướng dẫn** | ThS. Phạm Minh Đương |
+**Career Compass** là nền tảng web full-stack hỗ trợ sinh viên và ứng viên CNTT quản lý CV, trích xuất kỹ năng dựa trên bằng chứng xác thực từ nội dung CV, chấm điểm mức độ phù hợp theo danh mục nghề nghiệp chuẩn hóa, lập lộ trình tự học cá nhân hóa và xuất báo cáo PDF.
 
 ---
 
-## 1. Giới Thiệu Và Mục Tiêu Đồ Án
+## 1. Kiến trúc hệ thống
 
-1. **Quản lý và chuẩn hóa hồ sơ CV**: Tiếp nhận file `.PDF`, `.DOCX` (tối đa 5 MB) hoặc biểu mẫu CV nhập tay; lưu trữ và theo dõi lịch sử phân tích qua SQL Server.
-2. **Định lượng khách quan dựa trên bằng chứng**: Tách bạch vai trò đọc hiểu văn bản của mô hình ngôn ngữ lớn (LLM) với lớp xác minh trích dẫn và thuật toán tính điểm tại Backend.
-3. **Đối chiếu trực tiếp với tin tuyển dụng**: Trích xuất tiêu chí Bắt buộc/Ưu tiên từ JD và đánh giá mức đáp ứng của CV kèm trích dẫn bằng chứng.
-4. **Bảo vệ dữ liệu cá nhân và ổn định hệ thống**: Che thông tin liên hệ trước khi gửi ra ngoài, giới hạn ngân sách lời gọi LLM, timeout, retry có kiểm soát và xác thực phân quyền JWT + RBAC.
+Hệ thống gồm **4 dịch vụ Docker** phối hợp qua mạng nội bộ:
 
----
+| Dịch vụ | Công nghệ | Vai trò chính | Cổng mặc định |
+| :--- | :--- | :--- | :--- |
+| `frontend` | React 19, Vite 8, Nginx | Giao diện người dùng, Career Studio, Admin Portal | `http://localhost:5173` |
+| `backend` | ASP.NET Core 10 Web API, EF Core, QuestPDF | Xác thực JWT, quản lý CV/Lịch sử, chấm điểm chuẩn, xuất PDF (`/health`, `/ready`) | `http://localhost:5000` |
+| `ai-service` | Python 3.12, FastAPI, PyMuPDF, Tesseract OCR | Trích xuất văn bản PDF/DOCX/OCR (`vie+eng`), che PII, gọi LLM trích xuất kỹ năng & so khớp JD, chấm chất lượng CV nội bộ | Nội bộ Docker (`8000`) |
+| `sqlserver` | SQL Server 2022 | Lưu trữ người dùng, CV, lịch sử phân tích, danh mục nghề (`CatalogRevision`), `CareerRoadmaps`, `CvQualityAssessments`, audit log | Nội bộ Docker (`1433`) |
 
-## 2. Chức Năng Hiện Có
-
-- **Xác thực và phân quyền (JWT + RBAC)**: Đăng ký, đăng nhập người dùng và quản trị viên (`User`, `Admin`).
-- **Quản lý CV cá nhân**: Tải lên CV `.PDF`/`.DOCX`, tạo CV nhập tay nhiều phiên bản, xem lại và xóa CV.
-- **Phân tích định hướng nghề nghiệp (Career Analysis)**:
-  - Xử lý bất đồng bộ qua hàng đợi nền (`Pending` -> `Processing` -> `Completed` / `Failed`).
-  - Nhận diện kỹ năng thuộc danh mục kèm bằng chứng trích dẫn, phân loại kỹ năng bổ trợ (`otherSkills`) và gợi ý chỉnh sửa CV.
-  - Xếp hạng các vị trí nghề nghiệp CNTT, hiển thị biểu đồ Radar top 5 vị trí, điểm mạnh, kỹ năng còn thiếu và lịch sử phân tích.
-- **Đối chiếu nhà tuyển dụng (Job Matching)**: So khớp CV với tin tuyển dụng mẫu từ doanh nghiệp hoặc JD dán thủ công; lưu lịch sử đối chiếu.
-- **Quản trị hệ thống (Admin)**: Thống kê dashboard, quản lý danh mục nghề nghiệp/kỹ năng và trọng số, nhà tuyển dụng, người dùng, lịch sử phân tích và nhật ký kiểm toán (`AdminCatalogAuditLogs`).
+> **Data Protection:** Key ring của ASP.NET Core được lưu bền vững tại volume `/app/dataprotection-keys` để token/phiên không bị vô hiệu hóa khi container khởi động lại.
 
 ---
 
-## 3. Công Nghệ Sử Dụng
+## 2. Tính năng & Nguyên tắc thiết kế cốt lõi
 
-| Thành phần | Công nghệ / Thư viện | Vai trò |
-| :--- | :--- | :--- |
-| **Frontend** | React 19, Vite 8, Recharts, CSS3 | Giao diện SPA người dùng & Admin, trực quan hóa biểu đồ Radar và lịch sử |
-| **Backend** | ASP.NET Core Web API (.NET 10), EF Core, JWT, Rate Limiting | Điều phối nghiệp vụ, xác thực RBAC, tính điểm chính thức, hàng đợi xử lý nền |
-| **AI Service** | Python 3.12, FastAPI, Pydantic, PyMuPDF, python-docx | Trích xuất văn bản PDF/DOCX, ẩn danh PII, gọi LLM và xác minh bằng chứng |
-| **Cơ sở dữ liệu** | Microsoft SQL Server 2022 | Lưu trữ tài khoản, CV, lịch sử phân tích/so khớp, danh mục chuẩn và audit log |
-| **Triển khai** | Docker, Docker Compose, Nginx | Đóng gói và vận hành đồng bộ các dịch vụ |
+### A. Chấm điểm nghề nghiệp tin cậy (`weighted-skills-v3`)
+- **AI chỉ trích xuất bằng chứng, Backend giữ quyền tính điểm:** AI Service trích xuất danh sách kỹ năng kèm đoạn trích nguyên văn từ CV đã che thông tin cá nhân (`masked`), tuyệt đối không tự quyết định điểm xếp hạng cuối cùng.
+- **Xác minh bằng chứng chống suy diễn (Evidence Verification):** Mọi kỹ năng chỉ được tính điểm (`Verified`) khi đoạn trích xuất hiện thực tế trong CV và không nằm trong câu phủ định (*"chưa có kinh nghiệm..."*), kế hoạch tương lai (*"dự định học..."*) hoặc ngữ cảnh của bên thứ ba (*"giảng viên hướng dẫn..."*). Kỹ năng chỉ nhắc tên không kèm ngữ cảnh hoặc sai ngữ cảnh bị gắn nhãn `Unverified` và **không được cộng điểm**.
+- **Nhóm kỹ năng thay thế (`AlternativeSkillGroups` / OR-groups):** Công thức `weighted-skills-v3` hợp nhất các kỹ năng cạnh tranh cùng nhóm (ví dụ: React / Vue.js / Angular, hoặc SQL Server / PostgreSQL / MySQL) thành một tiêu chí tương đương khi vị trí tuyển dụng chứa từ 2 thành viên trở lên trong cùng nhóm, tránh tình trạng trừ oan ứng viên vì chỉ dùng một framework đại diện.
+- **Chặn nhầm lẫn liên công nghệ:** Không tự động map chéo `JavaScript -> Java`, `React Native -> React`, `ASP.NET Framework -> ASP.NET Core`.
 
----
+### B. Career Studio (`/career`)
+- **Khám phá nghề & kỹ năng:** Duyệt danh mục chuẩn (`CatalogRevision = 5`: **20 vị trí nghề CNTT**, **118 kỹ năng**, **178 liên kết kỹ năng**, **3 nhóm OR**) kèm trọng số bắt buộc/ưu tiên.
+- **Phân tích khoảng cách kỹ năng (Skill Gap):** Đối chiếu kết quả phân tích CV với từng vị trí nghề mục tiêu (hỗ trợ hợp nhất OR-groups đồng bộ với Backend).
+- **Lộ trình tự học cá nhân hóa (Learning Roadmap):** Nhóm kỹ năng còn thiếu/chưa xác minh theo 3 giai đoạn (*Nền tảng → Thực hành → Mở rộng*), lưu tiến độ checklist bền vững vào SQL Server (`CareerRoadmaps`).
+- **Đánh giá chất lượng nội dung CV (`cv-content-rubric-v1`):** Kiểm tra cấu trúc CV theo rubric tất định nội bộ (không gửi CV tới LLM) và lưu lịch sử đánh giá vào SQL Server (`CvQualityAssessments`).
+- **So sánh hai phiên phân tích:** Đối chiếu kỹ năng mới có bằng chứng / không còn bằng chứng; tự động kiểm tra tính tương thích thuật toán (`algorithmVersion`), phiên bản danh mục (`catalogVersion`) và pipeline trước khi tính chênh lệch điểm.
+- **Xuất báo cáo PDF & In ấn:** Xuất báo cáo phân tích PDF qua `GET /api/cv-analyses/{analysisId}/pdf` (QuestPDF) hoặc sử dụng chế độ in A4 tối ưu trực tiếp trên trình duyệt.
 
-## 4. Kiến Trúc Hệ Thống
+### C. So khớp JD tuyển dụng & Quản trị (Admin)
+- **So khớp JD (`CvJobMatches`):** Đối chiếu CV với tin tuyển dụng doanh nghiệp bằng AI kèm chuẩn hóa bằng chứng.
+- **Admin Console:** Quản lý danh mục nghề, kỹ năng, ánh xạ nghề-kỹ năng, `AlternativeSkillGroups`, người dùng, theo dõi trạng thái/thời lượng phân tích và Audit Log.
 
-Career Compass áp dụng mô hình **Hybrid AI Architecture** với 4 dịch vụ (`frontend`, `backend`, `ai-service`, `sqlserver`):
-
-1. **PII Masking & Cô lập dữ liệu**: Trước khi tạo prompt, `ai-service` thay thế email/số điện thoại bằng `[HIDDEN_EMAIL]` / `[HIDDEN_PHONE]` và bọc nội dung CV/JD dưới dạng JSON escape (`<cv-data-json>`, `<untrusted-job-data>`) nhằm hạn chế prompt injection.
-2. **Compact Prompt & Simplified Output**: Career Analysis chỉ gửi từ điển kỹ năng rút gọn `{code: name}` và yêu cầu LLM trả JSON 5 khóa (`schemaVersion`, `summary`, `detectedSkills`, `cvImprovements`, `otherSkills`).
-3. **Evidence Verification**: AI Service đối chiếu từng đoạn trích dẫn `evidence` theo chuỗi token chuẩn hóa liên tiếp với văn bản CV gốc, kiểm tra ngữ cảnh phủ định, dự định học, kỹ năng của người khác và các cặp công nghệ dễ nhầm lẫn (`Java`/`JavaScript`, `React`/`React Native`, `ASP.NET Core`/`ASP.NET Framework`). Kỹ năng chỉ liệt kê từ khóa thiếu ngữ cảnh dự án được gắn `NotAssessed`.
-4. **Backend Scoring (`CareerScoringService`, `JobMatchScoringService`)**: ASP.NET Core là nguồn chân lý duy nhất quyết định điểm tổng, thứ tự `backendRanking`, `careerRecommendations` (`recommendationsSource = "backend"`), và trạng thái thiếu (`Unverified` vs `NotFound`).
-5. **Timeout, Retry & Truncation Guard**: `LLMCallBudget` giới hạn tổng số lượt gọi và deadline cho mỗi luồng; phát hiện phản hồi bị cắt cụt qua `finish_reason` (`length`/`MAX_TOKENS`) để fail an toàn, không nhận JSON thiếu dữ liệu.
-
----
-
-## 5. Thuật Toán Tính Điểm
-
-- **Career Scoring (`weighted-skills-v2`)**:
-  - Trọng số kỹ năng lấy từ danh mục Database với `Importance` từ `1` đến `5`:
-    - Kỹ năng bắt buộc (`IsRequired = true`): `Importance × 1.0`.
-    - Kỹ năng ưu tiên (`IsRequired = false`): `Importance × 0.5`.
-  - Chỉ kỹ năng có `evidenceVerified = true` (và không trùng lặp `skillCode`) mới được cộng điểm; `Unverified` và `NotFound` có điểm `0` nhưng vẫn nằm trong tổng trọng số mẫu số.
-  - Điểm khớp vị trí nằm trong khoảng `0–100` (`null` nếu tổng trọng số bằng `0`). Thứ tự xếp hạng ưu tiên vị trí thỏa ít nhất một kỹ năng bắt buộc trước vị trí chỉ có điểm kỹ năng ưu tiên.
-- **Job Matching (`weighted-job-match-v1`)**:
-  - Chia 2 bước gọi LLM độc lập (trích xuất tiêu chí từ JD và đánh giá CV theo từng tiêu chí).
-  - Tiêu chí `Required` có trọng số `3`, tiêu chí `Preferred` có trọng số `1`. Backend tính `matchScore` (`0–100`) dựa trên các tiêu chí `Matched` đã xác minh bằng chứng và kiểm tra điều kiện phủ tối thiểu tiêu chí bắt buộc trước khi gán `verdict`.
+### D. Bảo mật & Quyền riêng tư
+- **Che PII trước khi xử lý AI:** Email, số điện thoại được mask trước khi tạo prompt gửi LLM và không hiển thị trong nhật ký phân tích công khai.
+- **Cách ly prompt injection:** Nội dung CV đưa vào LLM luôn được bọc JSON escape trong thẻ `<cv-data-json>` với quy tắc bỏ qua mọi chỉ thị nhúng bên trong CV.
+- **Giới hạn OCR an toàn:** Hỗ trợ PDF dạng ảnh/scan qua `pytesseract` (`vie+eng`) với giới hạn số trang và mật độ điểm ảnh để tránh quá tải bộ nhớ; phân biệt rõ lỗi thiếu gói ngôn ngữ (`503`) với file CV hỏng (`400`).
 
 ---
 
-## 6. Cấu Trúc Thư Mục
+## 3. Cấu trúc thư mục chính
 
 ```text
 .
-├── frontend/                 # Ứng dụng React + Vite (User UI, Admin UI, Nginx config)
-│   └── src/utils/            # Helper chuẩn hóa hiển thị xếp hạng & unit tests
-├── backend/                  # ASP.NET Core Web API (.NET 10), Services, EF Core & Migrations
-├── backend.Tests/            # xUnit tests cho scoring, bảo mật và tích hợp SQL Server
-├── ai-service/               # FastAPI service trích xuất CV, masking PII, LLM client & xác minh
-│   └── tests/                # Python unittest suite cho Career Analysis, Job Matching & PII
-├── docs/                     # Tài liệu báo cáo đồ án và báo cáo nghiệm thu Phase 1
-├── docker-compose.yml        # Định nghĩa 4 service: sqlserver, ai-service, backend, frontend
-├── dotnet-tools.json         # Khai báo công cụ dotnet-ef
-├── .env.example              # File mẫu biến môi trường (không chứa thông tin bí mật)
-├── .gitignore
+├── ai-service/               # FastAPI AI & Document Parsing Service (Python)
+│   ├── tests/                # Unit & integration tests (unittest)
+│   ├── analyzer.py           # Trích xuất PDF/DOCX/OCR, verify bằng chứng, skill normalization
+│   ├── cv_quality.py         # Đánh giá chất lượng CV theo rubric nội bộ (không dùng LLM)
+│   ├── llm_client.py         # Client Gemini / OpenAI-compatible, giới hạn token, retry ngân sách
+│   ├── main.py               # FastAPI endpoints (/analyze, /match-job, /quality-text, /quality-file)
+│   └── pii.py                # Che thông tin liên hệ nhạy cảm (email, SĐT)
+├── backend/                  # ASP.NET Core 10 Web API (C#)
+│   ├── Controllers/          # Auth, Cvs, CvAnalyses (+ PDF), CareerTools, AdminCatalog, Admin...
+│   ├── Data/                 # ApplicationDbContext
+│   ├── Entities/             # Entities EF Core (Users, CVs, CVAnalyses, Jobs, AlternativeSkillGroups...)
+│   ├── Migrations/           # Toàn bộ 7 EF Core Migrations
+│   └── Services/             # CareerScoringService (v3), CareerReportPdfGenerator, CatalogAdminService...
+├── backend.Tests/            # Unit & integration tests cho .NET API (xUnit + InMemory/SQLite)
+├── frontend/                 # React 19 + Vite 8 + CSS Architecture
+│   ├── src/                  # Pages, components, services, utils (careerTools.mjs, analysisNormalization.mjs)
+│   └── tests/                # Node test suite cho scoring normalization & career tools
+├── docs/
+│   ├── catalog/              # career-catalog.json & career-catalog-import.sql
+│   ├── evaluation/           # evaluation-cases.json (bộ kiểm thử đánh giá)
+│   └── reports/              # final-acceptance-report.md & báo cáo Word đồ án
+├── docker-compose.yml        # Cấu hình chạy trọn bộ 4 container
 └── README.md
 ```
 
 ---
 
-## 7. Hướng Dẫn Cấu Hình Biến Môi Trường (`.env`)
+## 4. Hướng dẫn cài đặt & khởi chạy nhanh
 
-Tạo file `.env` tại thư mục gốc từ file mẫu:
+### Yêu cầu
+- Docker & Docker Compose v2
+- (Tùy chọn phát triển cục bộ) .NET 10 SDK, Python 3.12, Node.js 20+
 
-```powershell
-Copy-Item .env.example .env
-```
-
-Điền các giá trị phù hợp cho môi trường local (không commit `.env` lên Git):
-- `SA_PASSWORD`: Mật khẩu tài khoản `sa` của SQL Server (tối thiểu 8 ký tự gồm chữ hoa, chữ thường, số và ký tự đặc biệt).
-- `MSSQL_PORT`, `MSSQL_PID`: Cổng host (`1433`) và phiên bản SQL Server (`Developer`).
-- `JWT_SIGNING_KEY`: Khóa ký JWT (tối thiểu 32 ký tự ngẫu nhiên).
-- `INTERNAL_API_KEY`: Khóa nội bộ dùng xác thực giữa Backend và AI Service (`X-Internal-Key`).
-- `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`: Cấu hình nhà cung cấp LLM (`openai_compatible` hoặc `gemini`).
-- `CORS_ALLOWED_ORIGIN`: `http://localhost:5173`.
-- `VITE_API_BASE_URL`: `http://localhost:5000`.
-
----
-
-## 8. Hướng Dẫn Chạy Bằng Docker Compose
-
-1. Kiểm tra file cấu hình và khởi chạy hệ thống:
-   ```powershell
-   docker compose config --quiet
+### Khởi chạy với Docker Compose
+1. Tạo file `.env` ở thư mục gốc từ cấu hình mẫu môi trường (điền `MSSQL_SA_PASSWORD`, `JWT_SECRET`, `INTERNAL_API_KEY`, và API key LLM của bạn — **không commit `.env` lên Git**).
+2. Build và khởi chạy toàn bộ dịch vụ:
+   ```bash
    docker compose up -d --build
    ```
-
-2. Chờ container `sqlserver` đạt trạng thái `healthy`, sau đó áp dụng EF Core migrations:
-   ```powershell
-   dotnet tool restore
-   dotnet ef database update --project backend/CvAdvisor.Api.csproj --startup-project backend/CvAdvisor.Api.csproj
+3. Kiểm tra trạng thái container và health check:
+   ```bash
+   docker compose ps
+   curl http://localhost:5000/health
+   curl http://localhost:5000/ready
    ```
+4. Mở trình duyệt tại: `http://localhost:5173`
 
-3. Tạo tài khoản Admin đầu tiên (chỉ chạy khi chưa có tài khoản quản trị):
-   ```powershell
-   docker compose run --rm backend admin-bootstrap
-   ```
-
-4. Địa chỉ truy cập:
-   - Frontend: `http://localhost:5173`
-   - Admin Portal: `http://localhost:5173/admin/login`
-   - Backend API: `http://localhost:5000`
-   - SQL Server: `localhost,1433` (`ai-service` chỉ giao tiếp nội bộ trong mạng Docker)
+> **Lưu ý dữ liệu:** Tránh chạy `docker compose down -v` nếu bạn muốn giữ nguyên dữ liệu SQL Server, file CV tải lên và Data Protection keys.
 
 ---
 
-## 9. Hướng Dẫn Chạy Cục Bộ (Local Development)
+## 5. Chạy kiểm thử tự động (Offline — không tốn LLM quota)
 
-1. Khởi chạy SQL Server container: `docker compose up -d sqlserver`.
-2. Backend:
-   ```powershell
-   dotnet ef database update --project backend/CvAdvisor.Api.csproj --startup-project backend/CvAdvisor.Api.csproj
-   dotnet run --project backend/CvAdvisor.Api.csproj --launch-profile http
-   ```
-3. AI Service:
-   ```powershell
-   cd ai-service
-   python -m venv venv
-   .\venv\Scripts\Activate.ps1
-   pip install -r requirements.txt
-   uvicorn main:app --reload --port 8000
-   ```
-4. Frontend:
-   ```powershell
-   cd frontend
-   npm install
-   npm run dev
-   ```
+### Backend (.NET)
+```bash
+dotnet build backend/CvAdvisor.Api.csproj
+dotnet test --no-build backend.Tests/CvAdvisor.Api.Tests.csproj --verbosity minimal
+```
+
+### AI Service (Python)
+```bash
+cd ai-service
+.\venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+### Frontend (Node tests + oxlint + Vite build)
+```bash
+npm --prefix frontend test
+npm --prefix frontend run lint
+npm --prefix frontend run build
+```
 
 ---
 
-## 10. Hướng Dẫn Kiểm Thử
+## 6. Giới hạn hiện tại & Phạm vi vận hành
 
-- **AI Service (Python — 59 unit/API tests)**:
-  ```powershell
-  $env:PYTHONPATH = "$PWD\ai-service"
-  .\ai-service\venv\Scripts\python.exe -m unittest discover -s ai-service/tests -v
-  ```
-- **Backend (.NET — 37 unit & SQL Server integration tests)**:
-  ```powershell
-  dotnet build --no-restore backend/CvAdvisor.Api.csproj
-  dotnet test --no-restore backend.Tests/CvAdvisor.Api.Tests.csproj
-  ```
-- **Frontend (3 unit tests, Lint & Build)**:
-  ```powershell
-  node --test frontend/src/utils/analysisView.test.mjs
-  npm --prefix frontend run lint
-  npm --prefix frontend run build
-  ```
-
-Chi tiết kịch bản kiểm thử, số liệu đo đạc và kết quả nghiệm thu Real LLM được lưu tại [docs/phase-1-validation-report.md](file:///d:/code%20CN/docs/phase-1-validation-report.md) (cùng báo cáo đồ án tại `docs/BAO CAO DO AN CN.docx`).
-
----
-
-## 11. Các Giới Hạn Hiện Tại
-
-- Chưa hỗ trợ OCR cho CV PDF dạng ảnh scan (chỉ xử lý PDF có lớp text trích xuất được và file `.docx`).
-- Kết quả phân tích và điểm khớp chỉ mang tính hỗ trợ tham khảo định hướng nghề nghiệp, phụ thuộc vào chất lượng phản hồi của mô hình LLM được cấu hình.
-- Chưa triển khai chấm điểm chất lượng trình bày CV độc lập (`CV Quality Score`) hoặc lộ trình học tập dài hạn (`Career Roadmap`).
-- Một số tinh chỉnh giao diện nhỏ (responsive thanh điều hướng Admin ở màn hình 375px và nhãn accessibility của một vài input form) được ghi nhận để xử lý trong giai đoạn hoàn thiện UI.
+- **Tính năng dùng LLM vs Offline:** Khám phá danh mục, Skill Gap, Lộ trình học, Đánh giá chất lượng CV (`cv-content-rubric-v1`), So sánh kết quả và Xuất PDF đều chạy **không cần gọi LLM**. Riêng tác vụ *Phân tích CV mới* và *So khớp JD tuyển dụng* cần API key LLM hợp lệ trong `.env`.
+- **Chất lượng OCR PDF dạng scan:** Độ chính xác trích xuất với file PDF ảnh phụ thuộc độ phân giải bản scan và gói ngôn ngữ `vie+eng`; khuyến khích dùng PDF xuất trực tiếp từ text để đạt kết quả tốt nhất.
+- **Định hướng tham khảo:** Điểm phù hợp và rubric chất lượng là công cụ hỗ trợ học tập và hoàn thiện CV dựa trên danh mục chuẩn nội bộ, không thay thế tiêu chí tuyển dụng riêng của từng doanh nghiệp.

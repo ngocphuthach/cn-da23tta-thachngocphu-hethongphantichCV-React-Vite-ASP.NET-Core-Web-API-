@@ -30,6 +30,12 @@ export const adminService = {
   updateLink: (token, jobId, skillId, body) => adminApiRequest(`${root}/job-positions/${jobId}/skills/${skillId}`, { token, method: 'PUT', body }),
   removeLink: (token, jobId, skillId, rowVersion) => adminApiRequest(`${root}/job-positions/${jobId}/skills/${skillId}?rowVersion=${encodeURIComponent(rowVersion)}`, { token, method: 'DELETE' }),
   audit: (token, page) => adminApiRequest(`${root}/audit?page=${page}&pageSize=20`, { token }),
+  alternativeGroups: (token) => adminApiRequest(`${root}/alternative-groups`, { token }),
+  createAlternativeGroup: (token, body) => adminApiRequest(`${root}/alternative-groups`, { token, method: 'POST', body }),
+  addAlternativeGroupMember: (token, groupId, skillId) =>
+    adminApiRequest(`${root}/alternative-groups/${groupId}/skills/${skillId}`, { token, method: 'PUT' }),
+  removeAlternativeGroupMember: (token, groupId, skillId) =>
+    adminApiRequest(`${root}/alternative-groups/${groupId}/skills/${skillId}`, { token, method: 'DELETE' }),
   employers: (token) => adminApiRequest('/api/admin/employers', { token }),
   createEmployer: (token, body) => adminApiRequest('/api/admin/employers', { token, method: 'POST', body }),
   updateEmployer: (token, id, body) => adminApiRequest(`/api/admin/employers/${id}`, { token, method: 'PUT', body }),

@@ -5,13 +5,13 @@ using CvAdvisor.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.OpenApi;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.DataProtection;
 
 if (args.Length == 1 && string.Equals(args[0], "admin-bootstrap", StringComparison.OrdinalIgnoreCase))
 {
@@ -37,6 +37,12 @@ if (builder.Environment.IsDevelopment())
 // Add services to the container.
 
 builder.Services.AddControllers();
+
+var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"] ?? "/app/dataprotection-keys";
+Directory.CreateDirectory(dataProtectionKeysPath);
+builder.Services.AddDataProtection()
+    .SetApplicationName("CareerCompass")
+    .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysPath));
 
 builder.Services
     .AddOptions<JwtOptions>()
@@ -109,6 +115,7 @@ builder.Services.AddHttpClient<AiServiceClient>((serviceProvider, client) =>
 builder.Services.AddSingleton<CvUploadValidator>();
 builder.Services.AddSingleton<CvFileStorage>();
 builder.Services.AddSingleton<CareerScoringService>();
+builder.Services.AddSingleton<CareerReportPdfGenerator>();
 builder.Services.AddSingleton<JobMatchScoringService>();
 builder.Services.AddScoped<CvAnalysisService>();
 builder.Services.AddScoped<CareerCatalogSnapshotReader>();
@@ -310,6 +317,10 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
+    .AllowAnonymous()
+    .DisableRateLimiting();
+app.MapGet("/ready", (CvCareerDbContext dbContext, CancellationToken cancellationToken) =>
+        DatabaseReadinessCheck.ExecuteEndpointAsync(dbContext, TimeSpan.FromSeconds(3), cancellationToken))
     .AllowAnonymous()
     .DisableRateLimiting();
 

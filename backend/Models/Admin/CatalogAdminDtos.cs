@@ -72,6 +72,27 @@ public sealed class UpdatePositionSkillRequest
     public string? RowVersion { get; init; }
 }
 
+public sealed record AlternativeSkillGroupAdminDto(
+    int GroupId,
+    string Code,
+    string Name,
+    string? Description,
+    bool IsActive,
+    IReadOnlyList<AlternativeSkillGroupMemberAdminDto> Skills);
+
+public sealed record AlternativeSkillGroupMemberAdminDto(
+    int SkillId,
+    string SkillCode,
+    string SkillName);
+
+public sealed class CreateAlternativeSkillGroupRequest
+{
+    [Required, StringLength(60), RegularExpression("^[a-z0-9]+(?:-[a-z0-9]+)*$")]
+    public string Code { get; init; } = string.Empty;
+    [Required, StringLength(120)] public string Name { get; init; } = string.Empty;
+    [StringLength(500)] public string? Description { get; init; }
+}
+
 public sealed record CatalogAuditDto(
     long AuditId,
     Guid ActorUserId,

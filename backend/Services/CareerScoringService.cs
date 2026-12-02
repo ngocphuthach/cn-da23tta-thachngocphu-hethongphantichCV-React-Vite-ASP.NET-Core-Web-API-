@@ -7,7 +7,8 @@ namespace CvAdvisor.Api.Services;
 
 public sealed class CareerScoringService
 {
-    public const string AlgorithmVersion = "weighted-skills-v2";
+    public const string AlgorithmVersionV2 = "weighted-skills-v2";
+    public const string AlgorithmVersionV3 = "weighted-skills-v3";
     public const int MaxResultJsonBytes = 1024 * 1024;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -108,9 +109,16 @@ public sealed class CareerScoringService
             throw new InvalidDataException("Trọng số kỹ năng trong danh mục phải nằm trong khoảng 1–5.");
         }
 
-        var ranking = ScorePositions(catalogSnapshot.JobPositions, verifiedSkillCodes);
+        var algorithmVersion = catalogSnapshot.AlternativeSkillGroups is { Count: > 0 }
+            ? AlgorithmVersionV3
+            : AlgorithmVersionV2;
+        var ranking = ScorePositions(
+            catalogSnapshot.JobPositions,
+            verifiedSkillCodes,
+            catalogSnapshot.AlternativeSkillGroups);
         var synthesizedRecommendations = BuildCareerRecommendations(
-            ranking, catalogSnapshot.JobPositions, verifiedSkillCodes, unverifiedSkillCodes);
+            ranking, catalogSnapshot.JobPositions, verifiedSkillCodes, unverifiedSkillCodes,
+            catalogSnapshot.AlternativeSkillGroups);
 
         var topScored = ranking.FirstOrDefault(item => item.BackendFitScore.HasValue);
         decimal? resultScore = topScored?.BackendFitScore;
@@ -121,11 +129,11 @@ public sealed class CareerScoringService
         enriched["backendRanking"] = JsonSerializer.SerializeToNode(ranking, JsonOptions);
         enriched["evidenceUnverifiedCount"] = unverifiedSkillCodes.Count;
         enriched["catalogVersion"] = catalogSnapshot.CatalogVersion;
-        enriched["algorithmVersion"] = AlgorithmVersion;
-        enriched["scoringAlgorithm"] = AlgorithmVersion;
+        enriched["algorithmVersion"] = algorithmVersion;
+        enriched["scoringAlgorithm"] = algorithmVersion;
         enriched["scoreBreakdown"] = JsonSerializer.SerializeToNode(new
         {
-            algorithmVersion = AlgorithmVersion,
+            algorithmVersion,
             careerFitScore = resultScore,
             jobMatchScore = (decimal?)null,
             cvQualityScore = (decimal?)null,
@@ -157,7 +165,8 @@ public sealed class CareerScoringService
 
     public IReadOnlyList<CvAnalysisRankingEntry> ScorePositions(
         IReadOnlyList<CareerJobPositionSnapshot> positions,
-        IReadOnlySet<string> verifiedSkillCodes)
+        IReadOnlySet<string> verifiedSkillCodes,
+        IReadOnlyList<AlternativeSkillGroupSnapshot>? alternativeSkillGroups = null)
     {
         if (positions.Count == 0)
         {
@@ -167,13 +176,7 @@ public sealed class CareerScoringService
         var entries = positions.Select(position =>
         {
             // Deduplicate skills per position while keeping the stricter requirement / higher importance.
-            var deduplicatedLinks = position.Skills
-                .GroupBy(link => link.Code, StringComparer.Ordinal)
-                .Select(group => group
-                    .OrderByDescending(link => link.IsRequired)
-                    .ThenByDescending(link => link.Importance)
-                    .First())
-                .ToArray();
+            var deduplicatedLinks = CollapseAlternativeLinks(position.Skills, alternativeSkillGroups);
 
             var requiredLinks = deduplicatedLinks.Where(link => link.IsRequired).ToArray();
             var optionalLinks = deduplicatedLinks.Where(link => !link.IsRequired).ToArray();
@@ -182,9 +185,15 @@ public sealed class CareerScoringService
             var optionalTotalWeight = optionalLinks.Sum(link => link.Importance * 0.5m);
             var totalWeight = requiredTotalWeight + optionalTotalWeight;
 
-            var matchedRequired = requiredLinks.Where(link => verifiedSkillCodes.Contains(link.Code)).ToArray();
-            var missingRequired = requiredLinks.Where(link => !verifiedSkillCodes.Contains(link.Code)).ToArray();
-            var matchedOptional = optionalLinks.Where(link => verifiedSkillCodes.Contains(link.Code)).ToArray();
+            var matchedRequired = requiredLinks
+                .Where(link => IsAlternativeLinkMatched(link, verifiedSkillCodes, alternativeSkillGroups))
+                .ToArray();
+            var missingRequired = requiredLinks
+                .Where(link => !IsAlternativeLinkMatched(link, verifiedSkillCodes, alternativeSkillGroups))
+                .ToArray();
+            var matchedOptional = optionalLinks
+                .Where(link => IsAlternativeLinkMatched(link, verifiedSkillCodes, alternativeSkillGroups))
+                .ToArray();
 
             var requiredMatchedWeight = matchedRequired.Sum(link => link.Importance * 1.0m);
             var optionalMatchedWeight = matchedOptional.Sum(link => link.Importance * 0.5m);
@@ -262,6 +271,86 @@ public sealed class CareerScoringService
             .ToArray();
     }
 
+    private static bool IsAlternativeLinkMatched(
+        CareerJobSkillSnapshot link,
+        IReadOnlySet<string> verifiedSkillCodes,
+        IReadOnlyList<AlternativeSkillGroupSnapshot>? groups)
+    {
+        if (verifiedSkillCodes.Contains(link.Code)) return true;
+        var group = groups?.SingleOrDefault(item =>
+            string.Equals(item.Code, link.Code, StringComparison.Ordinal));
+        return group is not null
+            && group.SkillCodes.Any(code => verifiedSkillCodes.Contains(code));
+    }
+
+    private static bool IsAlternativeLinkUnverified(
+        CareerJobSkillSnapshot link,
+        IReadOnlySet<string> unverifiedSkillCodes,
+        IReadOnlyList<AlternativeSkillGroupSnapshot>? groups)
+    {
+        if (unverifiedSkillCodes.Contains(link.Code)) return true;
+        var group = groups?.SingleOrDefault(item =>
+            string.Equals(item.Code, link.Code, StringComparison.Ordinal));
+        return group is not null
+            && group.SkillCodes.Any(code => unverifiedSkillCodes.Contains(code));
+    }
+
+    private static IReadOnlyList<CareerJobSkillSnapshot> CollapseAlternativeLinks(
+        IReadOnlyList<CareerJobSkillSnapshot> links,
+        IReadOnlyList<AlternativeSkillGroupSnapshot>? groups)
+    {
+        var byCode = links
+            .GroupBy(link => link.Code, StringComparer.Ordinal)
+            .ToDictionary(
+                group => group.Key,
+                group => group
+                    .OrderByDescending(link => link.IsRequired)
+                    .ThenByDescending(link => link.Importance)
+                    .First(),
+                StringComparer.Ordinal);
+
+        if (groups is not { Count: > 0 })
+        {
+            return byCode.Values.ToArray();
+        }
+
+        var collapsed = new Dictionary<string, CareerJobSkillSnapshot>(StringComparer.Ordinal);
+        var consumed = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var group in groups)
+        {
+            var members = group.SkillCodes
+                .Distinct(StringComparer.Ordinal)
+                .Where(code => !consumed.Contains(code))
+                .Select(code => byCode.TryGetValue(code, out var link) ? link : null)
+                .Where(link => link is not null)
+                .Cast<CareerJobSkillSnapshot>()
+                .ToArray();
+            if (members.Length < 2) continue;
+
+            var representative = members
+                .OrderByDescending(link => link.IsRequired)
+                .ThenByDescending(link => link.Importance)
+                .First();
+            collapsed[group.Code] = new CareerJobSkillSnapshot(
+                group.Code,
+                group.Name,
+                representative.Importance,
+                representative.IsRequired);
+            foreach (var member in members) consumed.Add(member.Code);
+        }
+
+        foreach (var (code, link) in byCode)
+        {
+            if (!consumed.Contains(code))
+            {
+                collapsed[code] = link;
+            }
+        }
+
+        return collapsed.Values.ToArray();
+    }
+
     private static string BuildExplanation(
         int matchedRequiredCount,
         int totalRequiredCount,
@@ -296,7 +385,8 @@ public sealed class CareerScoringService
         IReadOnlyList<CvAnalysisRankingEntry> ranking,
         IReadOnlyList<CareerJobPositionSnapshot> positions,
         IReadOnlySet<string> verifiedSkillCodes,
-        IReadOnlySet<string> unverifiedSkillCodes)
+        IReadOnlySet<string> unverifiedSkillCodes,
+        IReadOnlyList<AlternativeSkillGroupSnapshot>? alternativeSkillGroups)
     {
         if (ranking.Count == 0)
         {
@@ -313,22 +403,16 @@ public sealed class CareerScoringService
                 continue;
             }
 
-            var deduplicatedLinks = position.Skills
-                .GroupBy(link => link.Code, StringComparer.Ordinal)
-                .Select(group => group
-                    .OrderByDescending(link => link.IsRequired)
-                    .ThenByDescending(link => link.Importance)
-                    .First())
-                .ToArray();
+            var deduplicatedLinks = CollapseAlternativeLinks(position.Skills, alternativeSkillGroups);
 
             var missingSkills = deduplicatedLinks
-                .Where(link => !verifiedSkillCodes.Contains(link.Code))
+                .Where(link => !IsAlternativeLinkMatched(link, verifiedSkillCodes, alternativeSkillGroups))
                 .OrderByDescending(link => link.IsRequired)
                 .ThenByDescending(link => link.Importance)
                 .ThenBy(link => link.Code, StringComparer.Ordinal)
                 .Select(link =>
                 {
-                    var isUnverified = unverifiedSkillCodes.Contains(link.Code);
+                    var isUnverified = IsAlternativeLinkUnverified(link, unverifiedSkillCodes, alternativeSkillGroups);
                     var status = isUnverified ? "Unverified" : "NotFound";
                     var kindLabel = link.IsRequired ? "kỹ năng bắt buộc" : "kỹ năng ưu tiên";
                     var reason = isUnverified

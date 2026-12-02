@@ -199,6 +199,101 @@ public sealed partial class CatalogAdminService(CvCareerDbContext dbContext)
         return new(page, pageSize, total, rows);
     }
 
+    public async Task<IReadOnlyList<AlternativeSkillGroupAdminDto>> GetAlternativeGroupsAsync(CancellationToken ct)
+    {
+        var groups = await dbContext.AlternativeSkillGroups.AsNoTracking()
+            .Include(item => item.Members).ThenInclude(member => member.Skill)
+            .OrderBy(item => item.Name).Take(100).ToListAsync(ct);
+        return groups.Select(item => new AlternativeSkillGroupAdminDto(
+            item.GroupId,
+            item.Code,
+            item.Name,
+            item.Description,
+            item.IsActive,
+            item.Members.Where(member => member.Skill.IsActive)
+                .OrderBy(member => member.Skill.Name)
+                .Select(member => new AlternativeSkillGroupMemberAdminDto(
+                    member.SkillId, member.Skill.Code, member.Skill.Name))
+                .ToArray())).ToArray();
+    }
+
+    public async Task<CatalogMutationResult<AlternativeSkillGroupAdminDto>> CreateAlternativeGroupAsync(
+        Guid actorId, CreateAlternativeSkillGroupRequest request, CancellationToken ct)
+    {
+        var code = request.Code.Trim();
+        ValidateCode(code, 60);
+        ValidateText(request.Name, 120, required: true);
+        ValidateText(request.Description, 500, required: false);
+        await using var tx = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        await EnsureAdminAsync(actorId, ct);
+        if (await dbContext.AlternativeSkillGroups.AnyAsync(item => item.Code == code, ct))
+            throw new CatalogAdminException(409, "Mã nhóm kỹ năng thay thế đã tồn tại.");
+        var group = new AlternativeSkillGroup
+        {
+            Code = code,
+            Name = request.Name.Trim(),
+            Description = request.Description?.Trim(),
+            IsActive = true,
+        };
+        dbContext.AlternativeSkillGroups.Add(group);
+        await AddAuditAsync(actorId, "Create", "AlternativeSkillGroup", group.Code, null, group, ct);
+        var version = await BumpRevisionAsync(ct);
+        await dbContext.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return new(new AlternativeSkillGroupAdminDto(
+            group.GroupId, group.Code, group.Name, group.Description, group.IsActive, []),
+            version, []);
+    }
+
+    public async Task<CatalogMutationResult<AlternativeSkillGroupAdminDto>> SetAlternativeGroupMemberAsync(
+        Guid actorId, int groupId, int skillId, bool remove, CancellationToken ct)
+    {
+        await using var tx = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        await EnsureAdminAsync(actorId, ct);
+        var group = await dbContext.AlternativeSkillGroups.Include(item => item.Members)
+            .ThenInclude(member => member.Skill)
+            .SingleOrDefaultAsync(item => item.GroupId == groupId, ct)
+            ?? throw new CatalogAdminException(404, "Không tìm thấy nhóm kỹ năng thay thế.");
+        if (remove)
+        {
+            var member = group.Members.SingleOrDefault(item => item.SkillId == skillId);
+            if (member is null) throw new CatalogAdminException(404, "Không tìm thấy kỹ năng trong nhóm.");
+            dbContext.AlternativeSkillGroupMembers.Remove(member);
+        }
+        else
+        {
+            var skill = await dbContext.Skills.SingleOrDefaultAsync(item =>
+                item.SkillId == skillId && item.IsActive, ct)
+                ?? throw new CatalogAdminException(404, "Không tìm thấy kỹ năng đang hoạt động.");
+            if (group.Members.Any(item => item.SkillId == skillId))
+                throw new CatalogAdminException(409, "Kỹ năng đã thuộc nhóm này.");
+            dbContext.AlternativeSkillGroupMembers.Add(new AlternativeSkillGroupMember
+            {
+                GroupId = groupId,
+                SkillId = skillId,
+            });
+        }
+        await AddAuditAsync(actorId, remove ? "Unlink" : "Link", "AlternativeSkillGroup",
+            $"{group.Code}/{skillId}", null, null, ct);
+        var version = await BumpRevisionAsync(ct);
+        await dbContext.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        var dtoSkills = await dbContext.AlternativeSkillGroupMembers.AsNoTracking()
+            .Where(member => member.GroupId == groupId && member.Skill.IsActive)
+            .OrderBy(member => member.Skill.Name)
+            .Select(member => new AlternativeSkillGroupMemberAdminDto(
+                member.SkillId, member.Skill.Code, member.Skill.Name))
+            .ToArrayAsync(ct);
+        return new(new AlternativeSkillGroupAdminDto(
+            group.GroupId,
+            group.Code,
+            group.Name,
+            group.Description,
+            group.IsActive,
+            dtoSkills),
+            version, []);
+    }
+
     private async Task EnsureAdminAsync(Guid actorId, CancellationToken ct)
     {
         var isAdmin = await dbContext.Users.AsNoTracking()

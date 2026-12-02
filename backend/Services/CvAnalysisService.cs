@@ -1,7 +1,6 @@
 using System.Data;
 using System.Diagnostics;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using CvAdvisor.Api.Data;
 using CvAdvisor.Api.Models.Cvs;
 using CvAdvisor.Api.Models.Entities;
@@ -17,7 +16,6 @@ public sealed class CvAnalysisService(
     CareerScoringService careerScoringService,
     ILogger<CvAnalysisService> logger)
 {
-    private const int MaxResultJsonBytes = 1024 * 1024;
     private static readonly TimeSpan PendingTimeout = TimeSpan.FromMinutes(10);
     private static readonly JsonSerializerOptions ResultJsonOptions = new(JsonSerializerDefaults.Web);
 

@@ -29,4 +29,6 @@ public sealed class Cv
     public User User { get; set; } = null!;
 
     public ICollection<CvAnalysis> Analyses { get; set; } = new List<CvAnalysis>();
+
+    public ICollection<CvQualityAssessment> QualityAssessments { get; set; } = new List<CvQualityAssessment>();
 }
