@@ -131,18 +131,18 @@ export function AdminCatalogPage() {
   const createAlternativeGroup = (event) => {
     event.preventDefault()
     if (!codePattern.test(alternativeGroupForm.code) || !alternativeGroupForm.name.trim()) {
-      setError('Vui lòng nhập mã và tên hợp lệ cho nhóm kỹ năng thay thế.')
+      setError('Vui lòng nhập mã và tên hợp lệ cho nhóm kỹ năng tương đương.')
       return
     }
     run(
       () => adminService.createAlternativeGroup(token, alternativeGroupForm),
-      'Đã tạo nhóm kỹ năng thay thế.',
+      'Đã tạo nhóm kỹ năng tương đương.',
     ).then((ok) => { if (ok) setAlternativeGroupForm({ code: '', name: '', description: '' }) })
   }
 
   const addAlternativeMember = () => {
     if (!selectedAlternativeGroupId || !selectedSkillId) {
-      setError('Chọn nhóm thay thế và kỹ năng.')
+      setError('Chọn nhóm kỹ năng tương đương và kỹ năng.')
       return
     }
     run(
@@ -151,20 +151,20 @@ export function AdminCatalogPage() {
         Number(selectedAlternativeGroupId),
         Number(selectedSkillId),
       ),
-      'Đã thêm kỹ năng vào nhóm thay thế.',
+      'Đã thêm kỹ năng vào nhóm tương đương.',
     ).then((ok) => { if (ok) setSelectedSkillId('') })
   }
 
   const removeAlternativeMember = (skill) => {
     if (!selectedAlternativeGroupId) return
-    if (!window.confirm(`Gỡ “${skill.skillName}” khỏi nhóm thay thế?`)) return
+    if (!window.confirm(`Gỡ “${skill.skillName}” khỏi nhóm kỹ năng tương đương?`)) return
     run(
       () => adminService.removeAlternativeGroupMember(
         token,
         Number(selectedAlternativeGroupId),
         skill.skillId,
       ),
-      'Đã gỡ kỹ năng khỏi nhóm thay thế.',
+      'Đã gỡ kỹ năng khỏi nhóm tương đương.',
     )
   }
 
@@ -194,7 +194,8 @@ export function AdminCatalogPage() {
         </>}
         {catalogTab === 'alternatives' && (
         <section className="panel admin-panel" style={{ gridColumn: '1 / -1' }}>
-          <h2>Nhóm kỹ năng thay thế (OR)</h2>
+          <h2>Nhóm kỹ năng tương đương</h2>
+          <p className="muted">Nhóm gồm các kỹ năng có thể thay thế nhau đối với một yêu cầu nghề nghiệp. Ứng viên chỉ cần đáp ứng một kỹ năng phù hợp để đạt điểm của nhóm.</p>
           <form className="admin-form" onSubmit={createAlternativeGroup}>
             <label>Mã nhóm<input maxLength={60} value={alternativeGroupForm.code} onChange={(event) => setAlternativeGroupForm({ ...alternativeGroupForm, code: event.target.value })} required /></label>
             <label>Tên nhóm<input maxLength={120} value={alternativeGroupForm.name} onChange={(event) => setAlternativeGroupForm({ ...alternativeGroupForm, name: event.target.value })} required /></label>
@@ -208,16 +209,32 @@ export function AdminCatalogPage() {
           </div>
           {(() => {
             const group = alternativeGroups.find((item) => String(item.groupId) === String(selectedAlternativeGroupId))
-            if (!group) return <p className="empty-state">Chưa có nhóm kỹ năng thay thế.</p>
+            if (!group) return <p className="empty-state">Chưa có nhóm kỹ năng tương đương.</p>
+            const memberIds = new Set(group.skills.map((skill) => skill.skillId))
+            const linkedJobs = jobs.map((job) => {
+              const members = (job.skills || []).filter((skill) => memberIds.has(skill.skillId))
+              if (members.length < 2) return null
+              const representative = [...members].sort((a, b) => Number(b.isRequired) - Number(a.isRequired) || b.importance - a.importance)[0]
+              return { job, members, representative }
+            }).filter(Boolean)
             return (
-              <div className="admin-list">
+              <div>
+                <div className="notice info" style={{ marginBottom: 16 }}>
+                  <strong>{group.name}: {group.skills.map((skill) => skill.skillName).join(' HOẶC ') || 'chưa có thành viên'}</strong>
+                  <p style={{ margin: '6px 0' }}>Trong từng nghề, hệ thống chỉ áp dụng nhóm khi có ít nhất hai thành viên được liên kết. Bằng chứng của một thành viên là đủ; trọng số nhóm lấy từ liên kết bắt buộc trước, sau đó ưu tiên mức Importance cao nhất. Các thành viên không bị cộng điểm riêng lẻ.</p>
+                  <small>Ví dụ quy tắc (không phải dữ liệu danh mục): AWS HOẶC Azure HOẶC GCP.</small>
+                </div>
+                <div className="admin-list">
                 {group.skills.map((skill) => (
                   <article className="admin-item" key={skill.skillId}>
                     <div><strong>{skill.skillName}</strong><span className="code-label">{skill.skillCode}</span></div>
                     <button type="button" className="text-button danger-text" onClick={() => removeAlternativeMember(skill)}>Gỡ</button>
                   </article>
                 ))}
-                {group.skills.length === 0 && <p className="empty-state">Nhóm này chưa có kỹ năng thay thế.</p>}
+                {group.skills.length === 0 && <p className="empty-state">Nhóm này chưa có kỹ năng tương đương.</p>}
+                </div>
+                <h3>Nghề đang áp dụng nhóm (HOẶC)</h3>
+                {linkedJobs.length === 0 ? <p className="empty-state">Chưa có nghề nào liên kết ít nhất hai thành viên của nhóm.</p> : <div className="admin-list">{linkedJobs.map(({ job, members, representative }) => <article className="admin-item" key={job.jobPositionId}><div><strong>{job.name}</strong><span className="code-label">{members.map((skill) => skill.skillName).join(' HOẶC ')}</span><small>{representative.isRequired ? 'Bắt buộc' : 'Ưu tiên'} · trọng số nhóm {representative.importance}/5</small></div></article>)}</div>}
               </div>
             )
           })()}

@@ -1,6 +1,8 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import { BrandMark } from '../components/BrandMark'
+import { ThreeUIAction } from '../components/ThreeUIVisual'
+import { ImmersiveThreeScene } from '../components/ImmersiveThreeScene'
 import {
   ArrowRightIcon,
   BriefcaseIcon,
@@ -32,6 +34,7 @@ const PREVIEW_SKILLS = [
 
 export function HomePage() {
   const { token } = useAuth()
+  const navigate = useNavigate()
   const target = token ? '/workspace' : '/register'
 
   return (
@@ -41,7 +44,7 @@ export function HomePage() {
           <BrandMark />
           <span>
             Career<span className="cc-logo-accent">Compass</span>
-            <small>CAREER INTELLIGENCE</small>
+            <small>ĐỊNH HƯỚNG NGHỀ NGHIỆP</small>
           </span>
         </Link>
 
@@ -75,9 +78,7 @@ export function HomePage() {
               của bạn.
             </p>
             <div className="cc-actions">
-              <Link to={target} className="button button-primary">
-                Bắt đầu phân tích <ArrowRightIcon size={19} />
-              </Link>
+              <ThreeUIAction label="Bắt đầu phân tích" onClick={() => navigate(target)} className="cc-home-action" />
               <a className="button button-secondary" href="#tools">
                 Khám phá công cụ
               </a>
@@ -88,21 +89,22 @@ export function HomePage() {
           </div>
 
           <div className="cc-hero-visual" aria-label="Minh họa kết quả phân tích">
+            <ImmersiveThreeScene variant="hero" className="cc-home-object" eager />
             <div className="cc-visual-grid" />
             <div className="cc-visual-label">
-              <span className="cc-dot" /> CAREER INSIGHT <span>MINH HỌA</span>
+              <span className="cc-dot" /> GỢI Ý NGHỀ NGHIỆP <span>MINH HỌA</span>
             </div>
             <div className="cc-preview-main">
               <div>
-                <small>CAREER FIT SCORE</small>
-                <h2>Backend Developer</h2>
+                <small>ĐIỂM KHỚP KỸ NĂNG</small>
+                <h2>Lập trình viên Backend</h2>
                 <p>Ví dụ kết quả phân tích kỹ năng</p>
               </div>
               <div className="cc-preview-ring">
                 <strong>
                   83<span>%</span>
                 </strong>
-                <small>FIT SCORE</small>
+                <small>ĐIỂM KHỚP</small>
               </div>
             </div>
             <div className="cc-preview-skills">

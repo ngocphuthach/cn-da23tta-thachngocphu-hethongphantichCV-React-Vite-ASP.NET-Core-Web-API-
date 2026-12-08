@@ -39,7 +39,12 @@ Hệ thống gồm **4 dịch vụ Docker** phối hợp qua mạng nội bộ:
 - **So khớp JD (`CvJobMatches`):** Đối chiếu CV với tin tuyển dụng doanh nghiệp bằng AI kèm chuẩn hóa bằng chứng.
 - **Admin Console:** Quản lý danh mục nghề, kỹ năng, ánh xạ nghề-kỹ năng, `AlternativeSkillGroups`, người dùng, theo dõi trạng thái/thời lượng phân tích và Audit Log.
 
-### D. Bảo mật & Quyền riêng tư
+### D. Giao diện và trải nghiệm
+- **Deep Space Career Studio:** giao diện navy công nghệ với cảnh 3D Three.js tải theo nhu cầu, CSS fallback cho thiết bị không hỗ trợ WebGL và hỗ trợ `prefers-reduced-motion`.
+- **AI Scanner:** khi bắt đầu phân tích CV, giao diện toàn màn hình phản ánh trạng thái thật từ Backend; không tạo phần trăm tiến độ giả. Khi hoàn tất, hệ thống mở kết quả; khi thất bại, người dùng có thể thử lại.
+- **Career Workspace:** biểu đồ trực quan, nhóm kỹ năng tương đương và lộ trình học tập có thể lưu tiến độ.
+
+### E. Bảo mật & Quyền riêng tư
 - **Che PII trước khi xử lý AI:** Email, số điện thoại được mask trước khi tạo prompt gửi LLM và không hiển thị trong nhật ký phân tích công khai.
 - **Cách ly prompt injection:** Nội dung CV đưa vào LLM luôn được bọc JSON escape trong thẻ `<cv-data-json>` với quy tắc bỏ qua mọi chỉ thị nhúng bên trong CV.
 - **Giới hạn OCR an toàn:** Hỗ trợ PDF dạng ảnh/scan qua `pytesseract` (`vie+eng`) với giới hạn số trang và mật độ điểm ảnh để tránh quá tải bộ nhớ; phân biệt rõ lỗi thiếu gói ngôn ngữ (`503`) với file CV hỏng (`400`).
@@ -84,7 +89,7 @@ Hệ thống gồm **4 dịch vụ Docker** phối hợp qua mạng nội bộ:
 - (Tùy chọn phát triển cục bộ) .NET 10 SDK, Python 3.12, Node.js 20+
 
 ### Khởi chạy với Docker Compose
-1. Tạo file `.env` ở thư mục gốc từ cấu hình mẫu môi trường (điền `MSSQL_SA_PASSWORD`, `JWT_SECRET`, `INTERNAL_API_KEY`, và API key LLM của bạn — **không commit `.env` lên Git**).
+1. Tạo `.env` ở thư mục gốc từ `.env.example`, sau đó tự điền các biến Compose cần thiết: `SA_PASSWORD`, `JWT_SIGNING_KEY`, `INTERNAL_API_KEY`, `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `CORS_ALLOWED_ORIGIN`, `MSSQL_PID`, `MSSQL_PORT` và `VITE_API_BASE_URL`. Không commit `.env` lên Git. Không truyền các khóa hoặc mật khẩu vào lệnh shell.
 2. Build và khởi chạy toàn bộ dịch vụ:
    ```bash
    docker compose up -d --build

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import { apiRequest, getFriendlyError } from '../services/apiClient'
 import { cvService } from '../services/cvService'
+import { ImmersiveThreeScene } from '../components/ImmersiveThreeScene'
 import {
   compareAnalyses,
   coverage,
@@ -18,9 +19,9 @@ import {
 } from '../components/Icons'
 
 const STATUS_LABELS = {
-  Verified: 'Có bằng chứng',
-  Unverified: 'Chưa xác minh',
-  NotFound: 'Chưa tìm thấy',
+  Verified: 'Có trình bày trong CV',
+  Unverified: 'Chưa đủ thông tin',
+  NotFound: 'Chưa tìm thấy trong CV',
 }
 
 const TABS = [
@@ -175,6 +176,9 @@ function SkillTable({ rows }) {
             </small>
           </div>
           <span className={`cc-status ${skill.state}`}>{STATUS_LABELS[skill.state]}</span>
+          {skill.state === 'Verified' && <small>{skill.evidenceType === 'Mentioned' ? 'Chỉ liệt kê trong CV' : skill.evidenceType === 'Applied' ? 'Có ngữ cảnh sử dụng trong CV' : 'Trích dẫn đã đối chiếu'}</small>}
+          {skill.evidence && <details><summary>Nội dung được nhận diện</summary><small>{skill.evidence}</small></details>}
+          {skill.alternativeNames?.length > 1 && <small>Một lựa chọn trong nhóm tương đương: {skill.alternativeNames.join(' / ')}</small>}
         </div>
       ))}
     </div>
@@ -224,6 +228,7 @@ export function WorkspaceDashboard() {
           </div>
         </div>
         <div className="cc-welcome-art" aria-hidden="true">
+          <ImmersiveThreeScene variant="workspace" className="cc-workspace-object" />
           <div className="cc-orbit">
             <CompassIcon size={92} />
           </div>
@@ -323,6 +328,7 @@ export function CareerWorkspacePage() {
   const [roadmapErrorState, setRoadmapErrorState] = useState(null)
   const [roadmapSaving, setRoadmapSaving] = useState(false)
   const [roadmapOverrideState, setRoadmapOverrideState] = useState(null)
+  const [roadmapChoiceOverrideState, setRoadmapChoiceOverrideState] = useState(null)
   const [pdfBusy, setPdfBusy] = useState(false)
   const [pdfError, setPdfError] = useState('')
 
@@ -344,8 +350,9 @@ export function CareerWorkspacePage() {
     [cvId, token],
   )
   const qualityHistoryState = useRemote(fetchQualityHistory)
-  const storedRoadmap = roadmapState.data?.jobPositionCode === selectedRole
-    ? Object.fromEntries((roadmapState.data.items || []).filter((item) => item.completed).map((item) => [item.skillCode, true]))
+  const storedItems = roadmapState.data?.jobPositionCode === selectedRole ? roadmapState.data.items || [] : []
+  const storedRoadmap = storedItems.length
+    ? Object.fromEntries(storedItems.filter((item) => item.completed).map((item) => [item.skillCode, true]))
     : {}
   const roadmapContextKey = `${selectedRole}:${catalog?.catalogVersion ?? ''}:${analysisId}`
   const roadmapOverride = roadmapOverrideState?.key === roadmapContextKey
@@ -388,9 +395,24 @@ export function CareerWorkspacePage() {
     () => (job && result ? skillGap(job, result, catalog?.alternativeSkillGroups) : []),
     [job, result, catalog],
   )
-  const roadmapStages = useMemo(() => (rows.length ? roadmap(rows) : []), [rows])
+  const roadmapStages = useMemo(() => (rows.length ? roadmap(rows, job) : []), [rows, job])
+  const storedRoadmapChoices = Object.fromEntries(rows.filter((row) => row.alternativeGroupCode).map((row) => {
+    const selected = storedItems.find((item) => row.alternativeCodes?.includes(item.skillCode))
+    return [row.alternativeGroupCode, selected?.skillCode || row.code]
+  }))
+  const roadmapChoices = roadmapChoiceOverrideState?.key === roadmapContextKey
+    ? roadmapChoiceOverrideState.map
+    : storedRoadmapChoices
   const comparison = compareAnalyses(firstData, secondData)
   const selectedCv = cvs.find((item) => item.cvId === cvId)
+  const roleAlternativeGroups = useMemo(() => (catalog?.alternativeSkillGroups || [])
+    .map((group) => {
+      const members = (group.skillCodes || []).map((code) => job?.skills?.find((skill) => skill.code === code)).filter(Boolean)
+      if (members.length < 2) return null
+      const representative = [...members].sort((a, b) => Number(b.isRequired) - Number(a.isRequired) || b.importance - a.importance)[0]
+      return { ...group, members, importance: representative.importance, isRequired: representative.isRequired }
+    })
+    .filter(Boolean), [catalog, job])
 
   const skillNameMap = useMemo(
     () => new Map((catalog?.skills || []).map((skill) => [skill.code, skill.name])),
@@ -457,23 +479,34 @@ export function CareerWorkspacePage() {
 
   async function toggleRoadmapSkill(skillCode, isDone) {
     const next = { ...checked, [skillCode]: isDone }
-    await saveRoadmap(next)
+    await saveRoadmap(next, roadmapChoices)
   }
 
-  async function saveRoadmap(progress) {
+  async function selectAlternativeSkill(groupCode, skillCode) {
+    const row = rows.find((item) => item.alternativeGroupCode === groupCode)
+    if (!row) return
+    const nextProgress = { ...checked }
+    row.alternativeCodes.forEach((code) => { nextProgress[code] = false })
+    const nextChoices = { ...roadmapChoices, [groupCode]: skillCode }
+    await saveRoadmap(nextProgress, nextChoices)
+  }
+
+  async function saveRoadmap(progress, choices = roadmapChoices) {
     if (!selectedRole || !catalog || roadmapSaving) return
-    const itemsToSave = roadmapStages.flatMap((stage) =>
-      stage.skills.map((skill) => ({
-        skillCode: skill.code,
+    const itemsToSave = roadmapStages.flatMap((stage) => stage.skills.map((skill) => {
+      const skillCode = skill.alternativeGroupCode ? choices[skill.alternativeGroupCode] || skill.code : skill.code
+      return {
+        skillCode,
         stage: stage.title.includes('Foundation')
           ? 'foundation'
           : stage.title.includes('Practice')
             ? 'practice'
             : 'extension',
-        completed: Boolean(progress[skill.code]),
-      })),
-    )
+        completed: Boolean(progress[skillCode]),
+      }
+    }))
     setRoadmapOverrideState({ key: roadmapContextKey, map: progress })
+    setRoadmapChoiceOverrideState({ key: roadmapContextKey, map: choices })
     setRoadmapErrorState({ key: roadmapContextKey, message: '' })
     setRoadmapSaving(true)
     try {
@@ -489,6 +522,7 @@ export function CareerWorkspacePage() {
       roadmapState.retry()
     } catch (err) {
       setRoadmapOverrideState({ key: roadmapContextKey, map: checked })
+      setRoadmapChoiceOverrideState({ key: roadmapContextKey, map: roadmapChoices })
       setRoadmapErrorState({ key: roadmapContextKey, message: getFriendlyError(err) })
     } finally {
       setRoadmapSaving(false)
@@ -505,6 +539,7 @@ export function CareerWorkspacePage() {
         method: 'DELETE',
       })
       setRoadmapOverrideState({ key: roadmapContextKey, map: {} })
+      setRoadmapChoiceOverrideState({ key: roadmapContextKey, map: {} })
       roadmapState.retry()
     } catch (err) {
       setRoadmapErrorState({ key: roadmapContextKey, message: getFriendlyError(err) })
@@ -560,7 +595,7 @@ export function CareerWorkspacePage() {
 
   const completedRoadmapCount = roadmapStages
     .flatMap((stage) => stage.skills)
-    .filter((skill) => Boolean(checked[skill.code])).length
+    .filter((skill) => Boolean(checked[skill.alternativeGroupCode ? roadmapChoices[skill.alternativeGroupCode] || skill.code : skill.code])).length
   const totalRoadmapCount = roadmapStages.reduce((sum, stage) => sum + stage.skills.length, 0)
 
   return (
@@ -672,12 +707,21 @@ export function CareerWorkspacePage() {
                 <span className="cc-pill">Ưu tiên: {job.skills.filter((s) => !s.isRequired).length}</span>
               </div>
 
+              {roleAlternativeGroups.length > 0 && <div className="notice info" style={{ marginTop: 16 }}>
+                <strong>Nhóm kỹ năng tương đương · phép HOẶC</strong>
+                <p style={{ margin: '6px 0' }}>Với mỗi nhóm, chỉ cần có bằng chứng cho một kỹ năng thành viên để nhóm được tính; trọng số đại diện ưu tiên liên kết bắt buộc, rồi tới Importance cao nhất.</p>
+                {roleAlternativeGroups.map((group) => <p key={group.code} style={{ margin: '5px 0' }}>
+                  <strong>{group.name}:</strong> {group.members.map((skill) => skill.name).join(' HOẶC ')} · {group.isRequired ? 'Bắt buộc' : 'Ưu tiên'} · mức {group.importance}/5
+                </p>)}
+                <small>Ví dụ: trong nhóm nền tảng cloud, AWS HOẶC Azure HOẶC GCP là các hướng lựa chọn — chỉ những thành viên thật sự được gắn vào nghề mới tham gia tính điểm.</small>
+              </div>}
+
               <div className="cc-skill-list">
                 {job.skills.map((skill) => (
                   <div className="cc-skill-row" key={skill.code}>
                     <div>
                       <strong>{skill.name}</strong>
-                      <small>{skill.code}</small>
+                      <small>{skill.code}{roleAlternativeGroups.some((group) => group.skillCodes.includes(skill.code)) ? ' · thuộc nhóm tương đương (HOẶC)' : ''}</small>
                     </div>
                     <span className={`cc-status ${skill.isRequired ? 'Verified' : ''}`}>
                       {skill.isRequired ? 'Bắt buộc' : 'Ưu tiên'} · Mức {skill.importance}/5
@@ -855,12 +899,12 @@ export function CareerWorkspacePage() {
                   <div>
                     <h2>{job.name}</h2>
                     <p>
-                      {gapSummary.verifiedCount}/{rows.length} kỹ năng có bằng chứng trong kết quả đã lưu.
+                      {gapSummary.verifiedCount}/{rows.length} kỹ năng có nội dung được đối chiếu trong CV.
                     </p>
                     <div className="cc-summary-pills">
-                      <span className="cc-pill is-verified">Có bằng chứng: {gapSummary.verifiedCount}</span>
-                      <span className="cc-pill is-unverified">Chưa xác minh: {gapSummary.unverifiedCount}</span>
-                      <span className="cc-pill">Chưa tìm thấy: {gapSummary.notFoundCount}</span>
+                      <span className="cc-pill is-verified">Có trình bày trong CV: {gapSummary.verifiedCount}</span>
+                      <span className="cc-pill is-unverified">Chưa đủ thông tin: {gapSummary.unverifiedCount}</span>
+                      <span className="cc-pill">Chưa tìm thấy trong CV: {gapSummary.notFoundCount}</span>
                       <span className="cc-pill is-required">
                         Thiếu bắt buộc: {gapSummary.missingRequiredCount} · Thiếu ưu tiên:{' '}
                         {gapSummary.missingPreferredCount}
@@ -870,9 +914,7 @@ export function CareerWorkspacePage() {
                 </div>
 
                 <div className="notice info">
-                  <strong>Lưu ý ngữ nghĩa:</strong> “Chưa tìm thấy” nghĩa là kỹ năng chưa xuất hiện rõ trong CV đã phân
-                  tích — không khẳng định bạn thiếu kỹ năng đó ngoài thực tế. “Chưa xác minh” là kỹ năng có nhắc tới
-                  nhưng chưa kèm ngữ cảnh sử dụng cụ thể.
+                  <strong>Lưu ý:</strong> “Chưa tìm thấy trong CV” chỉ mô tả nội dung được nhận diện trong tài liệu, không khẳng định bạn thiếu kỹ năng ngoài thực tế. “Chưa đủ thông tin” nghĩa là kết quả hiện có chưa đủ để xác nhận bằng chứng.
                 </div>
 
                 {tab === 'gap' ? (
@@ -903,20 +945,39 @@ export function CareerWorkspacePage() {
                         </button>
                       )}
                     </div>
+                    <p className="muted">Các kỹ năng đã có bằng chứng trong CV không được đưa lại vào lộ trình; kế hoạch tập trung vào yêu cầu còn thiếu hoặc chưa đủ thông tin.</p>
 
-                    {roadmapStages.map((stage) => (
-                      <section key={stage.title}>
-                        <h3>{stage.title}</h3>
-                        <p>{stage.description}</p>
+                    {roadmapStages.map((stage, stageIndex) => (
+                      <details className="cc-roadmap-stage" key={stage.title} open={stageIndex === 0}>
+                        <summary>
+                          <span>
+                            <strong>{stage.title}</strong>
+                            <small>{stage.description}</small>
+                          </span>
+                          <span className="cc-roadmap-stage-toggle" aria-hidden="true">⌄</span>
+                        </summary>
+                        <div className="cc-roadmap-stage-content">
+                        <div className="cc-roadmap-phase-meta">
+                          {stage.goal && <p><b>Mục tiêu giai đoạn:</b> {stage.goal}</p>}
+                          {stage.knowledge && <p><b>Kiến thức trọng tâm:</b> {stage.knowledge}</p>}
+                          {stage.duration && <p><b>Ước lượng tham khảo:</b> {stage.duration}</p>}
+                          {stage.difficulty && <p><b>Độ khó:</b> {stage.difficulty}</p>}
+                          {stage.resources?.length > 0 && <p><b>Tài liệu chính thức:</b> {stage.resources.map((resource, index) => <span key={resource.url}>{index > 0 ? ' · ' : ''}<a href={resource.url} target="_blank" rel="noreferrer">{resource.label}</a></span>)}</p>}
+                          {stage.exercise && <p><b>Bài tập giai đoạn:</b> {stage.exercise}</p>}
+                          {stage.miniProject && <p><b>Dự án nhỏ:</b> {stage.miniProject}</p>}
+                          {stage.capstone && <p><b>Dự án tổng hợp:</b> {stage.capstone}</p>}
+                          {stage.outcome && <p><b>Kết quả kỳ vọng:</b> {stage.outcome}</p>}
+                        </div>
                         {stage.skills.map((skill) => (
-                          <label className="cc-roadmap-item" key={skill.code}>
-                            <input
-                              type="checkbox"
-                              checked={Boolean(checked[skill.code])}
-                              disabled={roadmapSaving}
-                              onChange={(event) => toggleRoadmapSkill(skill.code, event.target.checked)}
-                            />
-                            <span>
+                          <article className="cc-roadmap-item" key={skill.code}>
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={Boolean(checked[skill.alternativeGroupCode ? roadmapChoices[skill.alternativeGroupCode] || skill.code : skill.code])}
+                                disabled={roadmapSaving}
+                                onChange={(event) => toggleRoadmapSkill(skill.alternativeGroupCode ? roadmapChoices[skill.alternativeGroupCode] || skill.code : skill.code, event.target.checked)}
+                              />
+                              <span>
                               <strong>
                                 {skill.name}{' '}
                                 <em>
@@ -930,10 +991,21 @@ export function CareerWorkspacePage() {
                               <small>
                                 <b>Thực hành:</b> {skill.exercise}
                               </small>
-                            </span>
-                          </label>
+                              </span>
+                            </label>
+                            {skill.alternativeGroupCode && skill.alternativeCodes?.length > 1 && <fieldset className="cc-roadmap-alternatives">
+                              <legend>{skill.alternativeGroupName || 'Nhóm kỹ năng tương đương'} · chọn một (HOẶC)</legend>
+                              {skill.alternativeCodes.map((code) => <label key={code}>
+                                <input type="radio" name={`roadmap-${skill.alternativeGroupCode}`} value={code} checked={(roadmapChoices[skill.alternativeGroupCode] || skill.code) === code} disabled={roadmapSaving} onChange={() => selectAlternativeSkill(skill.alternativeGroupCode, code)} />
+                                {nameOf(code)}
+                              </label>)}
+                              <small>Đáp ứng một lựa chọn là đủ cho yêu cầu của nhóm.</small>
+                            </fieldset>}
+                            {skill.knowledgeFocus && <p><b>Trọng tâm cho kỹ năng này:</b> {skill.knowledgeFocus}</p>}
+                          </article>
                         ))}
-                      </section>
+                        </div>
+                      </details>
                     ))}
 
                     {roadmapStages.length === 0 && (

@@ -21,7 +21,7 @@ public sealed class CareerReportPdfGenerator
         var resultObject = result.HasValue ? result.Value : default;
         var score = analysis.OverallScore;
         var ranking = ReadRankingList(resultObject);
-        var verified = ReadVerifiedSkills(resultObject);
+        var detectedSkills = ReadDetectedSkills(resultObject);
         var missing = ReadMissingSkills(resultObject);
         var improvements = ReadObjectStrings(resultObject, "cvImprovements");
         var title = string.IsNullOrWhiteSpace(cv.Title) ? "CV" : cv.Title.Trim();
@@ -55,8 +55,8 @@ public sealed class CareerReportPdfGenerator
                     }
                     if (ranking.Count == 0) column.Item().Text("Chưa có dữ liệu xếp hạng.");
 
-                    column.Item().Text("Kỹ năng đã xác minh").SemiBold().FontSize(14).FontColor("#163D33");
-                    AddList(column, verified.Count == 0 ? ["Chưa có kỹ năng đã xác minh."] : verified);
+                    column.Item().Text("Kỹ năng được nhận diện trong CV").SemiBold().FontSize(14).FontColor("#163D33");
+                    AddList(column, detectedSkills.Count == 0 ? ["Chưa tìm thấy trong CV."] : detectedSkills);
 
                     column.Item().Text("Kỹ năng cần bổ sung").SemiBold().FontSize(14).FontColor("#163D33");
                     AddList(column, missing.Count == 0 ? ["Chưa có dữ liệu kỹ năng thiếu."] : missing);
@@ -140,7 +140,7 @@ public sealed class CareerReportPdfGenerator
         return values;
     }
 
-    private static IReadOnlyList<string> ReadVerifiedSkills(System.Text.Json.JsonElement result)
+    private static IReadOnlyList<string> ReadDetectedSkills(System.Text.Json.JsonElement result)
     {
         var values = new List<string>();
         if (result.ValueKind != System.Text.Json.JsonValueKind.Object ||
@@ -149,14 +149,23 @@ public sealed class CareerReportPdfGenerator
             return values;
         foreach (var skill in skills.EnumerateArray())
         {
-            if (skill.TryGetProperty("evidenceVerified", out var verified) &&
-                verified.ValueKind == System.Text.Json.JsonValueKind.True)
-            {
-                var name = skill.TryGetProperty("name", out var nameNode) ? nameNode.GetString() : null;
-                var code = skill.TryGetProperty("skillCode", out var codeNode) ? codeNode.GetString() : null;
-                if (!string.IsNullOrWhiteSpace(name) || !string.IsNullOrWhiteSpace(code))
-                    values.Add(name ?? code ?? "");
-            }
+            var name = skill.TryGetProperty("name", out var nameNode) ? nameNode.GetString() : null;
+            var code = skill.TryGetProperty("skillCode", out var codeNode) ? codeNode.GetString() : null;
+            if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(code)) continue;
+            var verified = skill.TryGetProperty("evidenceVerified", out var verifiedNode)
+                && verifiedNode.ValueKind == System.Text.Json.JsonValueKind.True;
+            var evidenceType = skill.TryGetProperty("evidenceType", out var typeNode)
+                && typeNode.ValueKind == System.Text.Json.JsonValueKind.String
+                ? typeNode.GetString()
+                : null;
+            var status = !verified
+                ? "Chưa đủ thông tin"
+                : string.Equals(evidenceType, "Applied", StringComparison.OrdinalIgnoreCase)
+                    ? "Có trình bày trong CV · Có ngữ cảnh sử dụng"
+                    : string.Equals(evidenceType, "Mentioned", StringComparison.OrdinalIgnoreCase)
+                        ? "Có trình bày trong CV · Chỉ liệt kê"
+                        : "Có trình bày trong CV";
+            values.Add($"{name ?? code} — {status}");
         }
         return values.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }

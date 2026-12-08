@@ -3,7 +3,7 @@ import { adminApiRequest } from './adminApiClient'
 const root = '/api/admin/catalog'
 
 export const adminService = {
-  stats: (token) => adminApiRequest('/api/admin/stats', { token }),
+  stats: (token, days = null) => adminApiRequest(`/api/admin/stats${days ? `?days=${days}` : ''}`, { token }),
   cvs: (token, page = 1, sourceType = '', pageSize = 20) => {
     const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
     if (sourceType) query.set('sourceType', sourceType)

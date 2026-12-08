@@ -12,6 +12,7 @@ import './styles/App.css'
 import './styles/motion.css'
 import './styles/brand.css'
 import './styles/career-studio.css'
+import './styles/immersive.css'
 
 const CareerWorkspacePage = lazy(() => import('./pages/CareerWorkspacePage').then(m => ({default:m.CareerWorkspacePage})))
 const WorkspaceDashboard = lazy(() => import('./pages/CareerWorkspacePage').then(m => ({default:m.WorkspaceDashboard})))

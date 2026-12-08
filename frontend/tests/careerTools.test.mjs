@@ -63,6 +63,9 @@ test('roadmap prioritizes foundation, practice, advanced and includes guidance',
     ['req-high', 'req-mid', 'opt'],
   )
   for (const stage of stages) {
+    assert.ok(stage.goal && stage.knowledge && stage.duration && stage.difficulty)
+    assert.ok(stage.miniProject && stage.capstone && stage.outcome)
+    assert.ok(stage.resources.length > 0)
     for (const skill of stage.skills) {
       assert.ok(skill.goal && skill.goal.length > 10)
       assert.ok(skill.exercise && skill.exercise.length > 10)
@@ -120,6 +123,9 @@ test('alternative skill groups collapse 2+ job skills cleanly without double-cou
   assert.equal(coverage(rows), 50)
   const feRow = rows.find((item) => item.name === 'Frontend Framework')
   assert.equal(feRow.state, 'Verified')
+  assert.deepEqual(feRow.alternativeCodes, ['react', 'vue'])
+  assert.equal(feRow.alternativeGroupCode, 'fe-fw')
+  assert.equal(roadmap(rows, altJob).flatMap((stage) => stage.skills).some((skill) => skill.alternativeGroupCode === 'fe-fw'), false)
   const sqlRow = rows.find((item) => item.code === 'sql-server')
   assert.equal(sqlRow.state, 'NotFound')
 })

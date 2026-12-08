@@ -4,7 +4,7 @@ import { useAuth } from '../context/useAuth'
 import { authService } from '../services/authService'
 import { getFriendlyError } from '../services/apiClient'
 import { BrandMark } from './BrandMark'
-import { CompassIcon, FileTextIcon, TrendingUpIcon } from './Icons'
+import { ImmersiveThreeScene } from './ImmersiveThreeScene'
 
 export function AuthForm({ mode }) {
   const isRegister = mode === 'register'
@@ -47,10 +47,8 @@ export function AuthForm({ mode }) {
           <Link className="brand" to="/" aria-label="Career Compass, về trang chủ"><BrandMark /><span className="brand-word">Career Compass</span></Link>
           <div><p className="eyebrow">HỒ SƠ VÀ ĐỊNH HƯỚNG NGHỀ NGHIỆP</p><h2>Hồ sơ rõ ràng, lựa chọn có thêm góc nhìn.</h2><p>Khu vực tài khoản giúp bạn quản lý CV và xem lại lịch sử phân tích.</p></div>
           <div className="auth-art" aria-hidden="true">
-            <div className="auth-art-orbit" />
-            <div className="auth-art-sheet"><FileTextIcon size={48} /><span /><span /><span /></div>
-            <div className="auth-art-badge auth-art-compass"><CompassIcon size={30} /></div>
-            <div className="auth-art-badge auth-art-trend"><TrendingUpIcon size={27} /></div>
+            <ImmersiveThreeScene variant="auth" className="cc-auth-object" eager />
+            <span className="auth-art-caption">CV · KỸ NĂNG · ĐỊNH HƯỚNG</span>
           </div>
         </aside>
         <div className="auth-form-side">

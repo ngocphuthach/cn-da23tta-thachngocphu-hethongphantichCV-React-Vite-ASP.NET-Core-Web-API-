@@ -13,11 +13,13 @@ namespace CvAdvisor.Api.Controllers;
 public sealed class AdminDashboardController(AdminDashboardService dashboardService) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<AdminDashboardStatsDto>> Get(CancellationToken cancellationToken)
+    public async Task<ActionResult<AdminDashboardStatsDto>> Get([FromQuery] int? days, CancellationToken cancellationToken)
     {
+        if (days is not (null or 7 or 30 or 90 or 365))
+            return BadRequest(new { message = "Khoảng thời gian phải là 7, 30, 90 hoặc 365 ngày; bỏ trống để xem toàn bộ." });
         try
         {
-            return Ok(await dashboardService.GetStatsAsync(cancellationToken));
+            return Ok(await dashboardService.GetStatsAsync(days, cancellationToken));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

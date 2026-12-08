@@ -70,6 +70,7 @@ export function MyCvsPage() {
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [tipIndex, setTipIndex] = useState(0)
   const [activeAnalysisId, setActiveAnalysisId] = useState(null)
+  const [analysisFailure, setAnalysisFailure] = useState(null)
   const [baseTab, setBaseTab] = useState('upload') // 'upload' | 'manual'
   const activeTab = searchParams.get('tab') === 'recruiter' ? 'recruiter' : baseTab
   const activeAnalysisStatus = workingCvId ? statuses[workingCvId] || 'Pending' : null
@@ -181,7 +182,12 @@ export function MyCvsPage() {
           setActiveAnalysisId(null)
           setWorkingCvId(null)
           setAnalysisMessage('Phân tích đã hoàn tất. Đang mở kết quả…')
-          navigate(`/analyses/${activeAnalysisId}`)
+          const openResult = () => navigate(`/analyses/${activeAnalysisId}`)
+          if (typeof document.startViewTransition === 'function') {
+            document.startViewTransition(openResult)
+          } else {
+            openResult()
+          }
           return
         }
         if (status === 'Failed') {
@@ -189,7 +195,10 @@ export function MyCvsPage() {
           setActiveAnalysisId(null)
           setWorkingCvId(null)
           setAnalysisMessage('CV vẫn nằm trong danh sách. Bạn có thể thử phân tích lại khi phù hợp.')
-          setError(analysis.failureReason || 'Không thể hoàn tất phân tích CV. Vui lòng thử lại sau.')
+          setAnalysisFailure({
+            cvId: workingCvId,
+            message: analysis.failureReason || 'Không thể hoàn tất phân tích CV. Vui lòng thử lại sau.',
+          })
           return
         }
         setAnalysisMessage('Yêu cầu đã được tiếp nhận. Quá trình phân tích đang chạy; kết quả sẽ xuất hiện tại đây khi hoàn tất.')
@@ -201,7 +210,7 @@ export function MyCvsPage() {
           setActiveAnalysisId(null)
           setWorkingCvId(null)
           setAnalysisMessage('CV vẫn nằm trong danh sách. Bạn có thể xem lịch sử hoặc thử phân tích lại khi phù hợp.')
-          setError(getFriendlyError(requestError))
+          setAnalysisFailure({ cvId: workingCvId, message: getFriendlyError(requestError) })
           return
         }
         timerId = window.setTimeout(poll, 3500)
@@ -258,6 +267,7 @@ export function MyCvsPage() {
 
   async function runAnalysis(cvId) {
     if (workingCvId) return
+    setAnalysisFailure(null)
     setWorkingCvId(cvId)
     setStatuses((current) => ({ ...current, [cvId]: 'Pending' }))
     setError('')
@@ -276,8 +286,13 @@ export function MyCvsPage() {
       setStatuses((current) => ({ ...current, [cvId]: '' }))
       setAnalysisMessage('CV vẫn nằm trong danh sách. Bạn có thể xem lịch sử hoặc thử phân tích lại khi phù hợp.')
       await refresh().catch(() => {})
-      setError(getFriendlyError(requestError))
+      setAnalysisFailure({ cvId, message: getFriendlyError(requestError) })
     }
+  }
+
+  function dismissAnalysisFailure() {
+    if (analysisFailure) setError(analysisFailure.message)
+    setAnalysisFailure(null)
   }
 
   async function runRecruiterMatch(e) {
@@ -455,13 +470,16 @@ export function MyCvsPage() {
       {error && <div className="notice error" role="alert"><AlertCircleIcon size={18} /> {error}</div>}
       {info && <div className="notice success" role="status"><CheckCircleIcon size={18} /> {info}</div>}
 
-      {/* Live AI Analysis Banner */}
-      {workingCvId && activeTab !== 'upload' && (
+      {/* Full-screen AI scanner. It has no close action while Backend is processing. */}
+      {(workingCvId || analysisFailure) && (
         <AiScanningPanel
           mode="cv"
-          status={activeAnalysisStatus}
-          message={analysisMessage}
+          fullScreen
+          status={analysisFailure ? 'Failed' : activeAnalysisStatus}
+          message={analysisFailure?.message || analysisMessage}
           tip={reducedMotion ? CV_WRITING_TIPS[0] : CV_WRITING_TIPS[tipIndex]}
+          onRetry={() => analysisFailure && runAnalysis(analysisFailure.cvId)}
+          onDismiss={dismissAnalysisFailure}
         />
       )}
 
@@ -490,7 +508,7 @@ export function MyCvsPage() {
           role="tab"
           aria-selected={activeTab === 'recruiter'}
           className={`tab-pill ${activeTab === 'recruiter' ? 'tab-pill-active' : ''}`}
-          style={{ color: activeTab === 'recruiter' ? 'var(--primary)' : '#17372f', fontWeight: 800 }}
+          style={{ color: activeTab === 'recruiter' ? 'var(--primary)' : 'var(--text-primary)', fontWeight: 800 }}
           onClick={() => selectTab('recruiter')}
         >
           <BriefcaseIcon size={16} /> So khớp theo yêu cầu tuyển dụng
@@ -620,7 +638,7 @@ export function MyCvsPage() {
               <h2 style={{ fontSize: '1.25rem', marginBottom: 4 }}>Nhập nội dung CV</h2>
               <p className="muted">Khi chỉnh sửa CV cũ, hệ thống tự động sinh bản mới để giữ nguyên lịch sử phân tích.</p>
             </div>
-            <span className="character-count" style={{ padding: '6px 12px', background: '#F1F5F9', borderRadius: 999, fontSize: '0.78rem', fontWeight: 700 }}>
+            <span className="character-count" style={{ padding: '6px 12px', background: 'var(--surface)', borderRadius: 999, fontSize: '0.78rem', fontWeight: 700 }}>
               {MANUAL_FIELDS.reduce((total, [field]) => total + manual[field].length, 0).toLocaleString('vi-VN')} / 30.000 ký tự
             </span>
           </div>
@@ -716,7 +734,7 @@ export function MyCvsPage() {
                 <select
                   value={matchCvId}
                   onChange={(e) => setMatchCvId(e.target.value)}
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '1px solid var(--line)', background: '#fff', fontSize: '0.9rem' }}
+                  style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)', fontSize: '0.9rem' }}
                 >
                   {cvs.map((cv) => (
                     <option key={cv.cvId} value={cv.cvId}>
@@ -736,7 +754,7 @@ export function MyCvsPage() {
                   <div className="notice warning" role="status">Chưa có tin đang mở. Hãy thử lại sau hoặc dán tiêu chí tuyển dụng khác.</div>
                 ) : (
                   <>
-                    <select id="employer-posting" value={selectedPostingId} onChange={(event) => setSelectedPostingId(event.target.value)} style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '1px solid var(--line)', background: '#fff', fontSize: '0.9rem' }}>
+                    <select id="employer-posting" value={selectedPostingId} onChange={(event) => setSelectedPostingId(event.target.value)} style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)', fontSize: '0.9rem' }}>
                       {employerJobs.map((job) => <option key={job.employerJobPostingId} value={job.employerJobPostingId}>{job.employerName} · {job.title} · {job.location}</option>)}
                     </select>
                     {employerJobs.find((job) => String(job.employerJobPostingId) === String(selectedPostingId)) && (() => {
@@ -759,7 +777,7 @@ export function MyCvsPage() {
                   placeholder="Ví dụ: FPT Software, VNG, Viettel..."
                   value={matchCompany}
                   onChange={(e) => setMatchCompany(e.target.value)}
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '1px solid var(--line)', background: '#fff', fontSize: '0.9rem' }}
+                  style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)', fontSize: '0.9rem' }}
                   required
                 />
               </div>
@@ -773,7 +791,7 @@ export function MyCvsPage() {
                   placeholder="Ví dụ: Frontend ReactJS Developer..."
                   value={matchPosition}
                   onChange={(e) => setMatchPosition(e.target.value)}
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '1px solid var(--line)', background: '#fff', fontSize: '0.9rem' }}
+                  style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)', fontSize: '0.9rem' }}
                   required
                 />
               </div>
@@ -788,7 +806,7 @@ export function MyCvsPage() {
                 placeholder="Dán toàn bộ các gạch đầu dòng về yêu cầu kỹ năng, kinh nghiệm từ tin tuyển dụng của công ty..."
                 value={matchRequirements}
                 onChange={(e) => setMatchRequirements(e.target.value)}
-                style={{ width: '100%', padding: '12px 14px', borderRadius: 10, border: '1px solid var(--line)', background: '#fff', fontSize: '0.88rem', lineHeight: 1.6 }}
+                style={{ width: '100%', padding: '12px 14px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)', fontSize: '0.88rem', lineHeight: 1.6 }}
                 required
               />
             </div>
@@ -809,7 +827,7 @@ export function MyCvsPage() {
 
           {matchingJob && (
             <div style={{ marginTop: 24 }}>
-              <AiScanningPanel mode="recruiter" />
+              <AiScanningPanel mode="recruiter" active={!workingCvId && !analysisFailure} />
             </div>
           )}
 
@@ -831,9 +849,9 @@ export function MyCvsPage() {
                   gap: 20,
                   flexWrap: 'wrap',
                   padding: '24px',
-                  background: 'linear-gradient(135deg, rgba(231, 244, 233, 0.85), #fff)',
+                  background: 'linear-gradient(135deg, var(--surface-raised), var(--surface))',
                   borderRadius: 16,
-                  border: '1px solid #b9e6cb',
+                  border: '1px solid var(--border)',
                   marginBottom: 20,
                 }}
               >
@@ -844,7 +862,7 @@ export function MyCvsPage() {
                   <h3 style={{ fontSize: '1.4rem', margin: '4px 0 6px', color: 'var(--ink)' }}>
                     <BriefcaseIcon size={16} /> {matchResult.companyName} — {matchResult.positionTitle}
                   </h3>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 12px', borderRadius: 999, background: hasGoodMatch ? '#ECFDF5' : '#FFFBEB', color: hasGoodMatch ? '#059669' : '#D97706', fontWeight: 800, fontSize: '0.84rem', border: `1px solid ${hasGoodMatch ? '#A7F3D0' : '#FDE68A'}` }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 12px', borderRadius: 999, background: hasGoodMatch ? 'var(--success-surface)' : 'var(--warning-surface)', color: hasGoodMatch ? 'var(--success)' : 'var(--warning)', fontWeight: 800, fontSize: '0.84rem', border: `1px solid ${hasGoodMatch ? '#27655a' : '#69512b'}` }}>
                     {hasGoodMatch ? <CheckCircleIcon size={15} /> : <AlertCircleIcon size={15} />}
                     {matchResult.verdict || (hasValidScore ? 'Đã đối chiếu' : 'Chưa đủ dữ liệu')}
                   </div>
@@ -854,15 +872,15 @@ export function MyCvsPage() {
                     </p>
                   )}
                   {missingRequiredCount > 0 && (
-                    <p style={{ margin: '6px 0 0', fontSize: '0.8rem', color: '#B45309', fontWeight: 700 }}>
+                    <p style={{ margin: '6px 0 0', fontSize: '0.8rem', color: 'var(--warning)', fontWeight: 700 }}>
                       Cảnh báo: Còn {missingRequiredCount} tiêu chí bắt buộc chưa được đáp ứng đầy đủ.
                     </p>
                   )}
                 </div>
 
-                <div style={{ textAlign: 'center', padding: '12px 24px', background: '#fff', borderRadius: 14, border: '1px solid #CBD5E1', boxShadow: 'var(--shadow-small)' }}>
+                <div style={{ textAlign: 'center', padding: '12px 24px', background: 'var(--surface)', borderRadius: 14, border: '1px solid #CBD5E1', boxShadow: 'var(--shadow-small)' }}>
                   <span style={{ fontSize: '0.78rem', color: 'var(--muted)', display: 'block', textTransform: 'uppercase', fontWeight: 700 }}>Độ phù hợp</span>
-                  <strong style={{ fontSize: '2.5rem', color: hasGoodMatch ? '#059669' : 'var(--primary)', lineHeight: 1.1 }}>
+                  <strong style={{ fontSize: '2.5rem', color: hasGoodMatch ? 'var(--success)' : 'var(--primary)', lineHeight: 1.1 }}>
                     {hasValidScore ? `${numericMatchScore}%` : 'Chưa đủ dữ liệu'}
                   </strong>
                 </div>
@@ -870,11 +888,11 @@ export function MyCvsPage() {
 
               {/* Summary */}
               {matchResult.summary && (
-                <div style={{ padding: '16px 20px', background: '#F8FAFC', borderRadius: 12, border: '1px solid var(--line-soft)', marginBottom: 20 }}>
+                <div style={{ padding: '16px 20px', background: 'var(--surface)', borderRadius: 12, border: '1px solid var(--line-soft)', marginBottom: 20 }}>
                   <strong style={{ display: 'block', fontSize: '0.86rem', color: 'var(--ink)', marginBottom: 4 }}>
                     <FileTextIcon size={16} /> Nhận xét tổng quan từ AI:
                   </strong>
-                  <p style={{ margin: 0, fontSize: '0.88rem', color: '#334155', lineHeight: 1.65 }}>
+                  <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-primary)', lineHeight: 1.65 }}>
                     {matchResult.summary}
                   </p>
                 </div>
@@ -883,27 +901,27 @@ export function MyCvsPage() {
               {/* Two Column Breakdown */}
               <div className="bento-grid" style={{ marginBottom: 20 }}>
                 {/* Met Requirements */}
-                <div className="saas-card bento-col-6" style={{ padding: '20px', background: '#F0FDF4', border: '1px solid #BBF7D0' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, color: '#166534', fontWeight: 800, fontSize: '0.95rem' }}>
+                <div className="saas-card bento-col-6" style={{ padding: '20px', background: 'var(--success-surface)', border: '1px solid #27655A' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, color: 'var(--success)', fontWeight: 800, fontSize: '0.95rem' }}>
                     <CheckCircleIcon size={18} />
                     Tiêu chí Nhà tuyển dụng yêu cầu mà bạn ĐÃ ĐẠT ({matchResult.matchedRequirements?.length || 0})
                   </div>
                   {matchResult.matchedRequirements && matchResult.matchedRequirements.length > 0 ? (
                     <div style={{ display: 'grid', gap: 10 }}>
                       {matchResult.matchedRequirements.map((item, idx) => (
-                        <div key={item.criterionId || idx} style={{ padding: '12px', background: '#fff', borderRadius: 10, border: '1px solid #DCFCE7' }}>
+                        <div key={item.criterionId || idx} style={{ padding: '12px', background: 'var(--surface)', borderRadius: 10, border: '1px solid var(--border)' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6, marginBottom: 4 }}>
-                            <strong style={{ fontSize: '0.88rem', color: '#14532D' }}>
+                            <strong style={{ fontSize: '0.88rem', color: 'var(--success)' }}>
                               {item.requirement}
                             </strong>
                             {item.requirementType && (
-                              <span style={{ padding: '2px 8px', borderRadius: 999, background: item.requirementType === 'Required' ? '#DCFCE7' : '#EFF6FF', color: item.requirementType === 'Required' ? '#166534' : '#1D4ED8', fontSize: '0.7rem', fontWeight: 700, flexShrink: 0 }}>
+                              <span style={{ padding: '2px 8px', borderRadius: 999, background: item.requirementType === 'Required' ? 'var(--success-surface)' : 'var(--info-surface)', color: item.requirementType === 'Required' ? 'var(--success)' : 'var(--info)', fontSize: '0.7rem', fontWeight: 700, flexShrink: 0 }}>
                                 {item.requirementType === 'Required' ? 'Bắt buộc (×3)' : 'Ưu tiên (×1)'}
                               </span>
                             )}
                           </div>
                           {item.evidence && (
-                            <p style={{ margin: 0, fontSize: '0.8rem', color: '#475569', fontStyle: 'italic', paddingLeft: 8, borderLeft: '3px solid #22C55E' }}>
+                            <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)', fontStyle: 'italic', paddingLeft: 8, borderLeft: '3px solid var(--success)' }}>
                               “{item.evidence}”
                             </p>
                           )}
@@ -911,13 +929,13 @@ export function MyCvsPage() {
                       ))}
                     </div>
                   ) : (
-                    <p style={{ margin: 0, fontSize: '0.84rem', color: '#166534' }}>Chưa tìm thấy tiêu chí nào đáp ứng đầy đủ với bằng chứng xác thực.</p>
+                    <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--success)' }}>Chưa tìm thấy tiêu chí nào đáp ứng đầy đủ với bằng chứng xác thực.</p>
                   )}
                 </div>
 
                 {/* Missing Requirements */}
-                <div className="saas-card bento-col-6" style={{ padding: '20px', background: '#FFFDF5', border: '1px solid #FDE68A' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, color: '#92400E', fontWeight: 800, fontSize: '0.95rem' }}>
+                <div className="saas-card bento-col-6" style={{ padding: '20px', background: 'var(--warning-surface)', border: '1px solid #69512B' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, color: 'var(--warning)', fontWeight: 800, fontSize: '0.95rem' }}>
                     <AlertCircleIcon size={18} />
                     Tiêu chí chưa đạt hoặc chưa đủ bằng chứng ({matchResult.missingRequirements?.length || 0})
                   </div>
@@ -925,19 +943,19 @@ export function MyCvsPage() {
                     <div style={{ display: 'grid', gap: 10 }}>
                       {matchResult.missingRequirements.map((item, idx) => {
                         const statusLabel = item.status === 'Unverified'
-                          ? 'Chưa xác minh đủ bằng chứng'
+                          ? 'Chưa đủ thông tin'
                           : item.status === 'NotMet'
                             ? 'Chưa đáp ứng'
                             : item.status === 'NotFound'
-                              ? 'Chưa thấy trong CV'
+                              ? 'Chưa tìm thấy trong CV'
                               : null
                         return (
-                        <div key={item.criterionId || idx} style={{ padding: '12px', background: '#fff', borderRadius: 10, border: '1px solid #FEF3C7' }}>
+                        <div key={item.criterionId || idx} style={{ padding: '12px', background: 'var(--surface)', borderRadius: 10, border: '1px solid var(--border)' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 }}>
-                            <strong style={{ fontSize: '0.88rem', color: '#78350F' }}>
+                            <strong style={{ fontSize: '0.88rem', color: 'var(--warning)' }}>
                               {item.requirement}
                             </strong>
-                            <span style={{ padding: '2px 8px', borderRadius: 999, background: '#FEF3C7', color: '#B45309', fontSize: '0.7rem', fontWeight: 800, flexShrink: 0 }}>
+                            <span style={{ padding: '2px 8px', borderRadius: 999, background: 'var(--warning-surface)', color: 'var(--warning)', fontSize: '0.7rem', fontWeight: 800, flexShrink: 0 }}>
                               {item.requirementType === 'Required'
                                 ? 'Bắt buộc (×3)'
                                 : item.requirementType === 'Preferred'
@@ -946,12 +964,12 @@ export function MyCvsPage() {
                             </span>
                           </div>
                           {statusLabel && (
-                            <span style={{ display: 'inline-block', marginTop: 4, fontSize: '0.72rem', fontWeight: 700, color: item.status === 'Unverified' ? '#B45309' : '#92400E' }}>
+                            <span style={{ display: 'inline-block', marginTop: 4, fontSize: '0.72rem', fontWeight: 700, color: item.status === 'Unverified' ? 'var(--warning)' : 'var(--warning)' }}>
                               Trạng thái: {statusLabel}
                             </span>
                           )}
                           {item.reason && (
-                            <p style={{ margin: '6px 0 0', fontSize: '0.8rem', color: '#92400E' }}>
+                            <p style={{ margin: '6px 0 0', fontSize: '0.8rem', color: 'var(--warning)' }}>
                               <SparklesIcon size={14} /> {item.reason}
                             </p>
                           )}
@@ -960,20 +978,20 @@ export function MyCvsPage() {
                       })}
                     </div>
                   ) : (
-                    <p style={{ margin: 0, fontSize: '0.84rem', color: '#92400E' }}>Không có tiêu chí cốt lõi nào bị thiếu.</p>
+                    <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--warning)' }}>Không có tiêu chí cốt lõi nào bị thiếu.</p>
                   )}
                 </div>
               </div>
 
               {/* Recruiter Advice */}
               {matchResult.recruiterAdvice && matchResult.recruiterAdvice.length > 0 && (
-                <div className="saas-card" style={{ padding: '20px', background: '#F8FAFC', border: '1px solid var(--line)' }}>
+                <div className="saas-card" style={{ padding: '20px', background: 'var(--surface)', border: '1px solid var(--line)' }}>
                   <strong style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.95rem', color: 'var(--primary)', marginBottom: 10 }}>
                     <SparklesIcon size={16} /> Lời khuyên tối ưu CV dành riêng cho Nhà tuyển dụng này:
                   </strong>
                   <ul style={{ margin: 0, paddingLeft: 20 }}>
                     {matchResult.recruiterAdvice.map((advice, idx) => (
-                      <li key={idx} style={{ fontSize: '0.86rem', color: '#334155', lineHeight: 1.6, marginBottom: 4 }}>
+                      <li key={idx} style={{ fontSize: '0.86rem', color: 'var(--text-primary)', lineHeight: 1.6, marginBottom: 4 }}>
                         {advice}
                       </li>
                     ))}
@@ -1006,7 +1024,7 @@ export function MyCvsPage() {
                         flexWrap: 'wrap',
                         padding: '12px 16px',
                         borderRadius: 12,
-                        background: '#F8FAFC',
+                        background: 'var(--surface)',
                         border: '1px solid var(--line)',
                       }}
                     >
@@ -1025,9 +1043,9 @@ export function MyCvsPage() {
                             borderRadius: 999,
                             fontSize: '0.78rem',
                             fontWeight: 800,
-                            background: good ? '#ECFDF5' : '#FFFBEB',
-                            color: good ? '#059669' : '#D97706',
-                            border: `1px solid ${good ? '#A7F3D0' : '#FDE68A'}`,
+                            background: good ? 'var(--success-surface)' : 'var(--warning-surface)',
+                            color: good ? 'var(--success)' : 'var(--warning)',
+                            border: `1px solid ${good ? '#27655a' : '#69512b'}`,
                           }}
                         >
                           {hasScore ? `${Math.round(score)}/100` : 'Chưa đủ dữ liệu'} · {item.verdict}
@@ -1131,22 +1149,22 @@ export function MyCvsPage() {
 
                     <div style={{ marginTop: 14 }}>
                       {status === 'Completed' && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 999, fontSize: '0.74rem', fontWeight: 700, color: '#059669', background: '#ECFDF5', border: '1px solid #A7F3D0' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 999, fontSize: '0.74rem', fontWeight: 700, color: 'var(--success)', background: 'var(--success-surface)', border: '1px solid #A7F3D0' }}>
                           <CheckCircleIcon size={13} /> Đã phân tích
                         </span>
                       )}
                       {(status === 'Pending' || status === 'Processing' || active) && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 999, fontSize: '0.74rem', fontWeight: 700, color: '#4e6425', background: '#f0f4dc', border: '1px solid #cce0a4' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 999, fontSize: '0.74rem', fontWeight: 700, color: 'var(--warning)', background: 'var(--warning-surface)', border: '1px solid #69512B' }}>
                           <RefreshCwIcon size={13} className="spin" /> Đang phân tích...
                         </span>
                       )}
                       {status === 'Failed' && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 999, fontSize: '0.74rem', fontWeight: 700, color: '#DC2626', background: '#FEF2F2', border: '1px solid #FECACA' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 999, fontSize: '0.74rem', fontWeight: 700, color: 'var(--danger)', background: 'var(--danger-surface)', border: '1px solid #FECACA' }}>
                           <AlertCircleIcon size={13} /> Lần trước lỗi
                         </span>
                       )}
                       {!status && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 999, fontSize: '0.74rem', fontWeight: 700, color: 'var(--muted)', background: '#F1F5F9' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 999, fontSize: '0.74rem', fontWeight: 700, color: 'var(--muted)', background: 'var(--surface)' }}>
                           Chưa phân tích
                         </span>
                       )}
@@ -1173,7 +1191,7 @@ export function MyCvsPage() {
 
                       <button
                         className="button button-quiet"
-                        style={{ minHeight: 38, fontSize: '0.82rem', borderColor: '#b9e6cb', color: 'var(--primary)' }}
+                        style={{ minHeight: 38, fontSize: '0.82rem', borderColor: 'var(--border)', color: 'var(--primary)' }}
                         onClick={() => {
                           setMatchCvId(cv.cvId)
                           selectTab('recruiter')

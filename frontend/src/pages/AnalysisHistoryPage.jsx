@@ -100,7 +100,7 @@ export function AnalysisHistoryPage() {
         <div className="saas-card bento-col-4" style={{ padding: '22px' }}>
           <span style={{ fontSize: '0.8rem', color: 'var(--muted)', fontWeight: 700 }}>TỶ LỆ THÀNH CÔNG</span>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 8 }}>
-            <strong style={{ fontSize: '2rem', color: '#059669' }}>
+            <strong style={{ fontSize: '2rem', color: 'var(--success)' }}>
               {analyses.length > 0 ? Math.round((analyses.filter((a) => a.status === 'Completed').length / analyses.length) * 100) : 0}%
             </strong>
             <span style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>hoàn tất</span>
@@ -138,19 +138,19 @@ export function AnalysisHistoryPage() {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 12, right: 18, left: -10, bottom: 4 }}>
                 <CartesianGrid stroke="#E2E8F0" strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="label" tick={{ fill: '#64748B', fontSize: 11 }} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} />
-                <YAxis domain={[0, 100]} tick={{ fill: '#64748B', fontSize: 11 }} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} />
+                <XAxis dataKey="label" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} />
+                <YAxis domain={[0, 100]} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} tickLine={false} axisLine={{ stroke: '#CBD5E1' }} />
                 <Tooltip
-                  contentStyle={{ background: '#fff', border: '1px solid #CBD5E1', borderRadius: 10, fontSize: '0.82rem', boxShadow: '0 4px 14px rgba(0,0,0,0.06)' }}
+                  contentStyle={{ background: 'var(--surface)', border: '1px solid #CBD5E1', borderRadius: 10, fontSize: '0.82rem', boxShadow: '0 4px 14px rgba(0,0,0,0.06)' }}
                   formatter={(value) => [`${value}/100`, 'Mức khớp']}
                 />
                 <Line
                   type="monotone"
                   dataKey="score"
-                  stroke="#146b57"
+                  stroke="var(--primary)"
                   strokeWidth={3}
-                  dot={{ r: 5, fill: '#146b57', strokeWidth: 2, stroke: '#fff' }}
-                  activeDot={{ r: 7, fill: '#B5E77D', stroke: '#146b57', strokeWidth: 2 }}
+                  dot={{ r: 5, fill: 'var(--primary)', strokeWidth: 2, stroke: '#fff' }}
+                  activeDot={{ r: 7, fill: 'var(--secondary)', stroke: 'var(--primary)', strokeWidth: 2 }}
                   isAnimationActive={!reducedMotion}
                   animationDuration={800}
                 />
@@ -189,7 +189,7 @@ export function AnalysisHistoryPage() {
           <div className="saas-card table-panel" style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.86rem' }}>
               <thead>
-                <tr style={{ background: '#F8FAFC', borderBottom: '1px solid var(--line)' }}>
+                <tr style={{ background: 'var(--surface)', borderBottom: '1px solid var(--line)' }}>
                   <th style={{ padding: '14px 18px', fontWeight: 700, color: 'var(--muted)', fontSize: '0.76rem' }}>THỜI GIAN</th>
                   <th style={{ padding: '14px 18px', fontWeight: 700, color: 'var(--muted)', fontSize: '0.76rem' }}>MÃ CV</th>
                   <th style={{ padding: '14px 18px', fontWeight: 700, color: 'var(--muted)', fontSize: '0.76rem' }}>TRẠNG THÁI</th>
@@ -207,17 +207,17 @@ export function AnalysisHistoryPage() {
                       </div>
                     </td>
                     <td style={{ padding: '14px 18px' }}>
-                      <span className="code-label" style={{ padding: '3px 7px', background: '#F1F5F9', borderRadius: 6 }}>
+                      <span className="code-label" style={{ padding: '3px 7px', background: 'var(--surface)', borderRadius: 6 }}>
                         {item.cvId.slice(0, 8)}...
                       </span>
                     </td>
                     <td style={{ padding: '14px 18px' }}>
                       {item.status === 'Completed' ? (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 9px', borderRadius: 999, fontSize: '0.74rem', fontWeight: 700, color: '#059669', background: '#ECFDF5', border: '1px solid #A7F3D0' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 9px', borderRadius: 999, fontSize: '0.74rem', fontWeight: 700, color: 'var(--success)', background: 'var(--success-surface)', border: '1px solid #A7F3D0' }}>
                           <CheckCircleIcon size={12} /> Hoàn tất
                         </span>
                       ) : item.status === 'Failed' ? (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 9px', borderRadius: 999, fontSize: '0.74rem', fontWeight: 700, color: '#DC2626', background: '#FEF2F2', border: '1px solid #FECACA' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 9px', borderRadius: 999, fontSize: '0.74rem', fontWeight: 700, color: 'var(--danger)', background: 'var(--danger-surface)', border: '1px solid #FECACA' }}>
                           <AlertCircleIcon size={12} /> Lỗi
                         </span>
                       ) : (
@@ -230,7 +230,7 @@ export function AnalysisHistoryPage() {
                       {item.overallScore == null ? (
                         <span className="muted">—</span>
                       ) : (
-                        <strong style={{ fontSize: '0.96rem', color: Number(item.overallScore) >= 70 ? '#059669' : 'var(--primary)' }}>
+                        <strong style={{ fontSize: '0.96rem', color: Number(item.overallScore) >= 70 ? 'var(--success)' : 'var(--primary)' }}>
                           {item.overallScore}%
                         </strong>
                       )}

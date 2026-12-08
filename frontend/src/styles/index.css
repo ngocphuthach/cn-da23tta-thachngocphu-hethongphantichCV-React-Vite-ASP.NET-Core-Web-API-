@@ -1,47 +1,67 @@
 :root {
+  color-scheme: dark;
   font-family: "Be Vietnam Pro", system-ui, sans-serif;
-  color: var(--ink);
-  background: var(--canvas);
+  color: var(--text-primary);
+  background: var(--background);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --ink: #17372f;
-  --muted: #63756d;
-  --surface: #ffffff;
-  --canvas: #F9FAF6;
-  --line: #DBE5DC;
-  --line-soft: #E7EDE7;
-  --primary: #146B57;
-  --primary-hover: #0D5343;
-  --primary-glow: rgba(20, 107, 87, 0.22);
-  --mint: #E7F4E9;
-  --mint-strong: #B9E6CB;
-  --chip-bg: #E7F4E9;
-  --chip-ink: #163D33;
-  --tag-bg: #F0F4DC;
-  --tag-ink: #4E6425;
-  --amber-bright: #84B746;
-  --navy-secondary: #C5DACF;
-  --rank-1: #146b57;
-  --rank-2: #499775;
-  --rank-3: #8ab59c;
-  --rank-4: #bdd9c7;
-  --accent: #A1C64D;
-  --accent-soft: #EAF3D8;
-  --danger: #DC2626;
-  --danger-soft: #FEF2F2;
-  --success: #059669;
-  --success-soft: #ECFDF5;
-  --amber: #B45309;
-  --amber-soft: #FEF3C7;
-  --plum: #376E5F;
-  --plum-soft: #E6F3EC;
-  --warning: #D97706;
-  --warning-soft: #FFFBEB;
-  --shadow: 0 20px 45px -10px rgba(23, 55, 47, 0.08), 0 8px 16px -6px rgba(23, 55, 47, 0.04);
-  --shadow-small: 0 4px 14px -2px rgba(23, 55, 47, 0.05), 0 2px 6px -1px rgba(23, 55, 47, 0.03);
-  --shadow-hover: 0 22px 40px -10px rgba(20, 107, 87, 0.14), 0 8px 16px -4px rgba(23, 55, 47, 0.06);
-  --shadow-primary: 0 10px 25px -4px rgba(20, 107, 87, 0.28);
+  --background: #050816;
+  --sidebar: #0B1224;
+  --surface: #111C33;
+  --surface-raised: #172540;
+  --border: #223350;
+  --text-primary: #F1F5F9;
+  --text-muted: #94A3B8;
+  --primary: #22D3EE;
+  --primary-hover: #67E8F9;
+  --secondary: #818CF8;
+  --action: #2563EB;
+  --success: #34D399;
+  --success-surface: #12352F;
+  --warning: #FBBF24;
+  --warning-surface: #342C22;
+  --danger: #FB7185;
+  --danger-surface: #351B31;
+  --info: #67E8F9;
+  --info-surface: #112D43;
+  --ink: var(--text-primary);
+  --muted: var(--text-muted);
+  --canvas: var(--background);
+  --line: var(--border);
+  --line-soft: #1A2943;
+  --primary-glow: rgb(34 211 238 / 22%);
+  --mint: var(--surface);
+  --mint-strong: #263A59;
+  --chip-bg: #1B2A45;
+  --chip-ink: var(--text-primary);
+  --tag-bg: #1B2A45;
+  --tag-ink: #CBD5E1;
+  --amber-bright: var(--warning);
+  --navy-secondary: #334563;
+  --rank-1: #22D3EE;
+  --rank-2: #818CF8;
+  --rank-3: #A5B4FC;
+  --rank-4: #64748B;
+  --accent: var(--secondary);
+  --accent-soft: #252E55;
+  --danger-soft: #351B31;
+  --success-soft: #12352F;
+  --amber: var(--warning);
+  --amber-soft: #342C22;
+  --plum: var(--secondary);
+  --plum-soft: #252E55;
+  --warning-soft: #342C22;
+  --forest: var(--text-primary);
+  --emerald: var(--primary);
+  --lime: var(--secondary);
+  --dark-forest: var(--background);
+  --ivory: var(--background);
+  --surface-glass: rgb(17 28 51 / 86%);
+  --shadow: 0 24px 70px -34px rgb(0 0 0 / 72%), 0 0 38px -28px rgb(34 211 238 / 35%);
+  --shadow-small: 0 14px 34px -23px rgb(0 0 0 / 80%), 0 0 20px -18px rgb(34 211 238 / 24%);
+  --shadow-hover: 0 28px 68px -25px rgb(0 0 0 / 82%), 0 0 32px -16px rgb(34 211 238 / 36%);
+  --shadow-primary: 0 10px 25px -4px rgb(34 211 238 / 28%);
   --radius-card: 20px;
   --radius-control: 12px;
   --radius-privacy: 28px;
@@ -66,10 +86,9 @@ body {
   min-width: 320px;
   min-height: 100vh;
   background-color: var(--canvas);
-  background-image:
-    radial-gradient(at 0% 0%, rgba(20, 107, 87, 0.04) 0px, transparent 50%),
-    radial-gradient(at 100% 0%, rgba(181, 231, 125, 0.07) 0px, transparent 50%),
-    radial-gradient(circle at 50% 120px, rgba(20, 107, 87, 0.03), transparent 70%);
+  background-image: radial-gradient(ellipse at 8% 0%, rgb(37 99 235 / 16%), transparent 38%),
+    radial-gradient(ellipse at 94% 8%, rgb(129 140 248 / 13%), transparent 34%),
+    radial-gradient(ellipse at 48% 100%, rgb(34 211 238 / 8%), transparent 46%);
   background-attachment: fixed;
 }
 button, input, textarea { font: inherit; }
@@ -83,9 +102,9 @@ h3 { font-size: 1.08rem; line-height: 1.3; margin-bottom: 8px; }
 h4 { font-size: .9rem; margin: 18px 0 7px; }
 p { line-height: 1.7; }
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
-  outline: 3px solid #FFB020;
+  outline: 3px solid var(--primary);
   outline-offset: 3px;
 }
-::selection { color: var(--ink); background: var(--mint-strong); }
+::selection { color: var(--text-primary); background: #35466A; }
 #root { min-height: 100vh; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }

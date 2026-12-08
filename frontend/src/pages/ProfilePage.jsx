@@ -128,7 +128,7 @@ export function ProfilePage() {
                 onChange={(e) => setFullName(e.target.value)}
                 maxLength={150}
                 required
-                style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)', background: '#fff' }}
+                style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)' }}
               />
             </label>
             <div>
@@ -163,7 +163,7 @@ export function ProfilePage() {
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 required
-                style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)', background: '#fff' }}
+                style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)' }}
               />
             </label>
             <label style={{ display: 'grid', gap: 6, fontSize: '0.86rem', fontWeight: 600 }}>
@@ -174,7 +174,7 @@ export function ProfilePage() {
                 onChange={(e) => setNewPassword(e.target.value)}
                 minLength={8}
                 required
-                style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)', background: '#fff' }}
+                style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)' }}
               />
             </label>
             <label style={{ display: 'grid', gap: 6, fontSize: '0.86rem', fontWeight: 600 }}>
@@ -185,7 +185,7 @@ export function ProfilePage() {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 minLength={8}
                 required
-                style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)', background: '#fff' }}
+                style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)' }}
               />
             </label>
             <div>

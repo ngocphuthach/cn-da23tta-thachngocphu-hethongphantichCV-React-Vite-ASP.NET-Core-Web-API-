@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer, Tooltip } from 'recharts'
+import { Bar, BarChart, CartesianGrid, LabelList, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { PageSkeleton } from '../components/PageSkeleton'
 import { AiScanningPanel } from '../components/AiScanningPanel'
 import { useAuth } from '../context/useAuth'
@@ -45,10 +45,10 @@ function ScoreGauge({ score }) {
   const circumference = 2 * Math.PI * 50
   const label = valid ? `${numeric} trên 100` : 'Chưa có điểm'
 
-  let strokeColor = '#146b57'
-  if (bounded >= 80) strokeColor = '#059669'
-  else if (bounded >= 60) strokeColor = '#146b57'
-  else strokeColor = '#D97706'
+  let strokeColor = 'var(--primary)'
+  if (bounded >= 80) strokeColor = 'var(--success)'
+  else if (bounded >= 60) strokeColor = 'var(--primary)'
+  else strokeColor = 'var(--warning)'
 
   return (
     <div className="score-gauge" style={{ position: 'relative', width: 140, height: 140 }}>
@@ -58,7 +58,7 @@ function ScoreGauge({ score }) {
         aria-label={`Mức khớp kỹ năng với nghề phù hợp nhất: ${label}`}
         style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)', filter: `drop-shadow(0 0 10px ${strokeColor}44)` }}
       >
-        <circle className="score-track" cx="60" cy="60" r="50" stroke="#E2E8F0" strokeWidth="9" fill="none" />
+        <circle className="score-track" cx="60" cy="60" r="50" stroke="#334155" strokeWidth="9" fill="none" />
         <circle
           className={`score-progress${valid ? ' score-progress-animated' : ''}`}
           cx="60"
@@ -92,39 +92,65 @@ function ScoreGauge({ score }) {
   )
 }
 
-function RadarSupport({ data }) {
+function CareerRankingChart({ ranking }) {
   const reduceMotion = useReducedMotion()
-  if (data.length < 3) return null
+  const [showAll, setShowAll] = useState(false)
+  const chartRows = ranking
+    .filter((job) => job.backendFitScore !== null && job.backendFitScore !== undefined && Number.isFinite(Number(job.backendFitScore)))
+    .map((job) => ({ ...job, backendFitScore: Number(job.backendFitScore) }))
+  const visibleRows = showAll ? chartRows : chartRows.slice(0, 5)
+  if (!visibleRows.length) return null
   return (
-    <div className="radar-support" style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--line-soft)' }}>
+    <div className="ranking-chart-support" style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--line-soft)' }}>
       <p className="eyebrow">TRỰC QUAN HÓA</p>
-      <h3 style={{ fontSize: '1.05rem', marginBottom: 6 }}>Biểu đồ radar so sánh các vị trí dẫn đầu</h3>
-      <p className="muted" style={{ fontSize: '0.82rem', marginBottom: 12 }}>Điểm càng vươn xa tâm biểu thị mức độ sẵn sàng và độ phủ kỹ năng cao hơn.</p>
-      <div className={`radar-wrap${reduceMotion ? '' : ' radar-animate'}`} style={{ height: 300 }} aria-hidden="true">
+      <div className="section-title" style={{ alignItems: 'center' }}>
+        <div><h3 style={{ fontSize: '1.05rem', marginBottom: 6 }}>Top nghề phù hợp theo điểm backend</h3>
+          <p className="muted" style={{ fontSize: '0.82rem', marginBottom: 0 }}>Mức khớp kỹ năng từ 0 đến 100; bảng xếp hạng phía trên là nguồn thông tin đầy đủ.</p></div>
+        {chartRows.length > 5 && <button type="button" className="button button-quiet no-print" onClick={() => setShowAll((value) => !value)}>{showAll ? 'Chỉ xem Top 5' : `Xem toàn bộ ${chartRows.length} nghề`}</button>}
+      </div>
+      <div className="ranking-bar-chart" style={{ height: Math.max(230, visibleRows.length * 46), marginTop: 10 }}>
         <ResponsiveContainer width="100%" height="100%">
-          <RadarChart data={data} outerRadius="70%">
-            <PolarGrid stroke="#CBD5E1" strokeDasharray="3 3" />
-            <PolarAngleAxis dataKey="jobPositionName" tick={{ fill: '#17372f', fontSize: 11, fontWeight: 600 }} />
-            <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fill: '#64748B', fontSize: 10 }} />
-            <Radar
-              dataKey="backendFitScore"
-              name="Mức khớp kỹ năng"
-              stroke="#146b57"
-              strokeWidth={2}
-              fill="#146b57"
-              fillOpacity={0.25}
-              isAnimationActive={!reduceMotion}
-              animationDuration={800}
-            />
-            <Tooltip
-              formatter={(value) => [`${value}/100`, 'Mức khớp']}
-              contentStyle={{ background: '#fff', border: '1px solid #CBD5E1', borderRadius: 10, fontSize: '0.82rem' }}
-            />
-          </RadarChart>
+          <BarChart data={visibleRows} layout="vertical" margin={{ top: 4, right: 34, bottom: 4, left: 8 }}>
+            <CartesianGrid strokeDasharray="3 3" horizontal={false} />
+            <XAxis type="number" domain={[0, 100]} tickFormatter={(value) => `${value}%`} />
+            <YAxis type="category" dataKey="jobPositionName" width={150} tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
+            <Tooltip formatter={(value) => [`${value}%`, 'Mức khớp kỹ năng (Backend)']} />
+            <Bar dataKey="backendFitScore" name="Mức khớp kỹ năng (Backend)" fill="var(--primary)" radius={[0, 6, 6, 0]} isAnimationActive={!reduceMotion} animationDuration={550}>
+              <LabelList dataKey="backendFitScore" position="right" formatter={(value) => `${value}%`} fill="var(--text-primary)" fontSize={11} />
+            </Bar>
+          </BarChart>
         </ResponsiveContainer>
       </div>
     </div>
   )
+}
+
+function SkillEvidenceChart({ skills }) {
+  const reduceMotion = useReducedMotion()
+  if (!skills.length) return null
+  const counts = skills.reduce((result, skill) => {
+    if (skill.evidenceVerified !== true) result.uncertain += 1
+    else if (skill.evidenceType === 'Applied') result.applied += 1
+    else if (skill.evidenceType === 'Mentioned') result.mentioned += 1
+    else result.verifiedOther += 1
+    return result
+  }, { applied: 0, mentioned: 0, verifiedOther: 0, uncertain: 0 })
+  const chartData = [{ label: 'Kỹ năng AI nhận diện', ...counts }]
+  return <section className="skill-evidence-chart" aria-label="Thống kê trạng thái bằng chứng kỹ năng">
+    <div style={{ height: 115 }}><ResponsiveContainer width="100%" height="100%">
+      <BarChart data={chartData} layout="vertical" margin={{ top: 8, right: 12, bottom: 0, left: 8 }}>
+        <XAxis type="number" allowDecimals={false} hide />
+        <YAxis type="category" dataKey="label" width={0} hide />
+        <Tooltip formatter={(value, name) => [`${value} kỹ năng`, name]} />
+        <Legend />
+        <Bar dataKey="applied" stackId="skills" name="Có trình bày · Có ngữ cảnh sử dụng" fill="#147D64" isAnimationActive={!reduceMotion} animationDuration={500} />
+        <Bar dataKey="mentioned" stackId="skills" name="Có trình bày · Chỉ liệt kê" fill="#3979B8" isAnimationActive={!reduceMotion} animationDuration={500} />
+        <Bar dataKey="verifiedOther" stackId="skills" name="Có trình bày · Chưa phân loại chi tiết" fill="#718096" isAnimationActive={!reduceMotion} animationDuration={500} />
+        <Bar dataKey="uncertain" stackId="skills" name="Chưa đủ thông tin" fill="#D99A2B" isAnimationActive={!reduceMotion} animationDuration={500} />
+      </BarChart>
+    </ResponsiveContainer></div>
+    <p className="muted" style={{ margin: 0, fontSize: '.78rem' }}>Thống kê trên các kỹ năng AI nhận diện; “chưa đủ thông tin” nghĩa là chưa xác minh được trích dẫn, không kết luận bạn không có kỹ năng.</p>
+  </section>
 }
 
 export function AnalysisResultPage() {
@@ -242,7 +268,6 @@ export function AnalysisResultPage() {
     ranking,
     hasBackendRanking,
     jobs,
-    radarJobs,
     skills,
     missingSkills,
     improvements,
@@ -345,9 +370,9 @@ export function AnalysisResultPage() {
                         borderRadius: 8,
                         fontSize: '0.78rem',
                         fontWeight: 700,
-                        background: previousScore.delta >= 0 ? '#ECFDF5' : '#FEF2F2',
-                        color: previousScore.delta >= 0 ? '#059669' : '#DC2626',
-                        border: `1px solid ${previousScore.delta >= 0 ? '#A7F3D0' : '#FECACA'}`,
+                        background: previousScore.delta >= 0 ? 'var(--success-surface)' : 'var(--danger-surface)',
+                        color: previousScore.delta >= 0 ? 'var(--success)' : 'var(--danger)',
+                        border: `1px solid ${previousScore.delta >= 0 ? '#27655a' : '#69374f'}`,
                       }}
                     >
                       {previousScore.delta >= 0 ? <TrendingUpIcon size={14} /> : <TrendingDownIcon size={14} />}
@@ -359,7 +384,7 @@ export function AnalysisResultPage() {
                 </div>
               </div>
 
-              <div style={{ padding: '10px 14px', background: '#F8FAFC', borderRadius: 12, border: '1px solid var(--line-soft)', fontSize: '0.78rem', color: 'var(--muted)' }}>
+              <div style={{ padding: '10px 14px', background: 'var(--surface)', borderRadius: 12, border: '1px solid var(--line-soft)', fontSize: '0.78rem', color: 'var(--muted)' }}>
                 Điểm dựa trên dữ liệu đối chiếu khách quan từ thuật toán so khớp.
               </div>
             </section>
@@ -384,11 +409,11 @@ export function AnalysisResultPage() {
                   </div>
                 </div>
 
-                <div style={{ marginTop: 18, padding: '16px', background: 'rgba(231, 244, 233, 0.72)', border: '1px solid #b9e6cb', borderRadius: 14 }}>
+                <div style={{ marginTop: 18, padding: '16px', background: 'var(--surface-raised)', border: '1px solid var(--border)', borderRadius: 14 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6, color: 'var(--primary)', fontWeight: 700, fontSize: '0.85rem' }}>
                     <SparklesIcon size={16} /> Nhận định tổng quan từ AI
                   </div>
-                  <p style={{ margin: 0, fontSize: '0.9rem', color: '#1E293B', lineHeight: 1.65 }}>
+                  <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-primary)', lineHeight: 1.65 }}>
                     {text(result.summary) || 'AI chưa cung cấp nhận định tổng quan.'}
                   </p>
                 </div>
@@ -405,7 +430,7 @@ export function AnalysisResultPage() {
             </section>
           </div>
 
-          {/* Section 2: Backend Ranking Table & Visual Radar */}
+          {/* Section 2: Backend Ranking Table & Top 5 Horizontal Bar Chart */}
           <section id="ranking-section" className="saas-card" style={{ padding: '28px', marginBottom: 24 }}>
             <div className="section-title">
               <div>
@@ -433,14 +458,14 @@ export function AnalysisResultPage() {
                         <tr key={job.jobPositionCode}>
                           <td>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                              <span className="rank-number" style={{ width: 24, height: 24, borderRadius: '50%', background: index === 0 ? 'var(--primary)' : '#E2E8F0', color: index === 0 ? '#fff' : '#475569', display: 'grid', placeItems: 'center', fontSize: '0.75rem', fontWeight: 800 }}>
+                              <span className="rank-number" style={{ width: 24, height: 24, borderRadius: '50%', background: index === 0 ? 'var(--primary)' : '#334155', color: index === 0 ? '#04111F' : 'var(--text-primary)', display: 'grid', placeItems: 'center', fontSize: '0.75rem', fontWeight: 800 }}>
                                 {index + 1}
                               </span>
                               <div>
                                 <strong>{text(job.jobPositionName)}</strong>
                                 <span style={{ display: 'block', fontSize: '0.74rem', color: 'var(--muted)' }}>{text(job.jobPositionCode)}</span>
                                 {job.scoreExplanation && (
-                                  <span style={{ display: 'block', fontSize: '0.72rem', color: job.hasCriticalRequiredGap ? '#B45309' : 'var(--muted)', marginTop: 2 }}>
+                                  <span style={{ display: 'block', fontSize: '0.72rem', color: job.hasCriticalRequiredGap ? 'var(--warning)' : 'var(--muted)', marginTop: 2 }}>
                                     {text(job.scoreExplanation)}
                                   </span>
                                 )}
@@ -451,7 +476,7 @@ export function AnalysisResultPage() {
                             {job.backendFitScore == null ? (
                               <span className="muted">Chưa đủ dữ liệu</span>
                             ) : (
-                              <div className="ranking-meter" role="img" aria-label={`${text(job.jobPositionName)}: ${job.backendFitScore} trên 100`} style={{ height: 10, borderRadius: 99, background: '#EDF2F7', overflow: 'hidden' }}>
+                              <div className="ranking-meter" role="img" aria-label={`${text(job.jobPositionName)}: ${job.backendFitScore} trên 100`} style={{ height: 10, borderRadius: 99, background: '#334155', overflow: 'hidden' }}>
                                 <span
                                   className={`ranking-fill rank-color-${index % 4}`}
                                   style={{
@@ -459,7 +484,7 @@ export function AnalysisResultPage() {
                                     height: '100%',
                                     display: 'block',
                                     borderRadius: 'inherit',
-                                    background: index === 0 ? 'linear-gradient(90deg, #146b57, #84B746)' : 'var(--primary)',
+                                    background: index === 0 ? 'linear-gradient(90deg, var(--primary), var(--secondary))' : 'var(--primary)',
                                     transformOrigin: 'left',
                                     animation: 'cc-rank-grow 1s ease-out both',
                                   }}
@@ -480,7 +505,7 @@ export function AnalysisResultPage() {
               <p className="muted">Không có dữ liệu xếp hạng.</p>
             )}
 
-            {radarJobs.length >= 3 && <RadarSupport data={radarJobs} />}
+            <CareerRankingChart ranking={ranking} />
           </section>
 
           {/* Section 3: Recommendations */}
@@ -496,7 +521,7 @@ export function AnalysisResultPage() {
             {jobs.length ? (
               <div className="recommendation-grid" style={{ marginTop: 18 }}>
                 {jobs.map((job, index) => (
-                  <article className="saas-card" style={{ padding: 22, background: '#fff', border: '1px solid var(--line)' }} key={`${job.jobPositionCode}-${index}`}>
+                  <article className="saas-card" style={{ padding: 22, background: 'var(--surface)', border: '1px solid var(--line)' }} key={`${job.jobPositionCode}-${index}`}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                       <span className="badge-ai" style={{ fontSize: '0.72rem' }}>
                         Khuyến nghị #{index + 1}
@@ -509,7 +534,7 @@ export function AnalysisResultPage() {
                     <h3 style={{ fontSize: '1.15rem', marginBottom: 4 }}>{text(job.jobPositionName)}</h3>
                     <p className="muted" style={{ fontSize: '0.78rem', marginBottom: 14 }}>{text(job.jobPositionCode)}</p>
 
-                    <h4 style={{ fontSize: '0.85rem', color: '#059669', display: 'flex', alignItems: 'center', gap: 5, margin: '14px 0 6px' }}>
+                    <h4 style={{ fontSize: '0.85rem', color: 'var(--success)', display: 'flex', alignItems: 'center', gap: 5, margin: '14px 0 6px' }}>
                       <CheckCircleIcon size={14} /> Điểm mạnh nổi bật
                     </h4>
                     <StringList items={job.strengths} />
@@ -532,7 +557,7 @@ export function AnalysisResultPage() {
               <div>
                 <p className="eyebrow">BÓC TÁCH KỸ NĂNG</p>
                 <h2>Kỹ năng được nhận diện trong CV ({skills.length})</h2>
-                <p className="muted">Mỗi kỹ năng đều được AI chỉ rõ bằng chứng trích dẫn trực tiếp từ văn bản CV.</p>
+                <p className="muted">“Có trình bày trong CV” nghĩa là có trích dẫn đối chiếu được; “Chưa đủ thông tin” nghĩa là hệ thống chưa xác minh được trích dẫn, không kết luận bạn không có kỹ năng.</p>
               </div>
 
               {/* Filter Tabs */}
@@ -559,13 +584,15 @@ export function AnalysisResultPage() {
               </div>
             </div>
 
+            <SkillEvidenceChart skills={skills} />
+
             {filteredSkills.length ? (
               <div className="skill-grid" style={{ marginTop: 18 }}>
                 {filteredSkills.map((skill, index) => {
                   const levelClass = skill.level === 'Advanced' ? 'advanced' : skill.level === 'Intermediate' ? 'intermediate' : ''
                   const levelLabel = skill.level === 'NotAssessed' || skill.level === 'Unknown' ? 'Chưa đánh giá' : text(skill.level)
                   return (
-                    <article className="saas-card" style={{ padding: 18, background: '#fff', border: '1px solid var(--line)' }} key={`${skill.skillCode}-${index}`}>
+                    <article className="saas-card" style={{ padding: 18, background: 'var(--surface)', border: '1px solid var(--line)' }} key={`${skill.skillCode}-${index}`}>
                       <div className="skill-heading">
                         <strong style={{ fontSize: '0.98rem' }}>{text(skill.name)}</strong>
                         <span className={`skill-level ${levelClass}`} style={{ fontSize: '0.72rem' }}>{levelLabel}</span>
@@ -573,16 +600,19 @@ export function AnalysisResultPage() {
                       <small style={{ color: 'var(--muted)', display: 'block', margin: '4px 0 10px' }}>{text(skill.skillCode)}</small>
                       {skill.evidenceVerified === false ? (
                         <span className="notice warning compact" style={{ display: 'flex', alignItems: 'center', gap: 4, margin: '6px 0' }}>
-                          <AlertCircleIcon size={12} /> Chưa đối chiếu được trong text
+                          <AlertCircleIcon size={12} /> Chưa đủ thông tin
                         </span>
                       ) : (
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.72rem', color: '#059669', fontWeight: 700, margin: '4px 0 8px' }}>
-                          <CheckCircleIcon size={12} /> {skill.evidenceType === 'Mentioned' ? 'Được đề cập trong CV' : 'Có bằng chứng trong CV'}
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.72rem', color: 'var(--success)', fontWeight: 700, margin: '4px 0 8px' }}>
+                          <CheckCircleIcon size={12} /> Có trình bày trong CV · {skill.evidenceType === 'Mentioned' ? 'chỉ liệt kê' : skill.evidenceType === 'Applied' ? 'có ngữ cảnh sử dụng' : 'loại bằng chứng chưa phân loại'}
                         </div>
                       )}
-                      <p className="evidence" style={{ margin: '8px 0 0', paddingLeft: 10, borderLeft: '3px solid var(--primary)', fontSize: '0.8rem', color: '#475569', fontStyle: 'italic' }}>
-                        “{text(skill.evidence) || 'Không có trích dẫn.'}”
-                      </p>
+                      {skill.evidence && <details className="skill-evidence-details">
+                        <summary>Nội dung được nhận diện</summary>
+                        <p className="evidence" style={{ margin: '8px 0 0', paddingLeft: 10, borderLeft: '3px solid var(--primary)', fontSize: '0.8rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                          “{text(skill.evidence)}”
+                        </p>
+                      </details>}
                     </article>
                   )
                 })}
@@ -601,17 +631,17 @@ export function AnalysisResultPage() {
             {missingSkills.length ? (
               <div className="missing-grid" style={{ marginTop: 18 }}>
                 {missingSkills.map((skill, index) => (
-                  <article className="saas-card" style={{ padding: 18, background: '#FFFDF5', border: '1px solid #FDE68A' }} key={`${skill.skillCode}-${index}`}>
+                  <article className="saas-card" style={{ padding: 18, background: 'var(--warning-surface)', border: '1px solid #69512B' }} key={`${skill.skillCode}-${index}`}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <div>
-                        <strong style={{ fontSize: '0.98rem', color: '#92400E' }}>{text(skill.name)}</strong>
+                        <strong style={{ fontSize: '0.98rem', color: 'var(--warning)' }}>{text(skill.name)}</strong>
                         <span style={{ display: 'block', fontSize: '0.76rem', color: 'var(--muted)', marginTop: 2 }}>{text(skill.jobName)}</span>
                       </div>
-                      <span className="importance" style={{ background: '#FEF3C7', color: '#B45309', border: '1px solid #FCD34D' }}>
+                      <span className="importance" style={{ background: 'var(--warning-surface)', color: 'var(--warning)', border: '1px solid #69512B' }}>
                         Mức {text(skill.importance) || '—'}/5
                       </span>
                     </div>
-                    <p style={{ margin: '10px 0 0', fontSize: '0.82rem', color: '#78350F', lineHeight: 1.55 }}>
+                    <p style={{ margin: '10px 0 0', fontSize: '0.82rem', color: 'var(--warning)', lineHeight: 1.55 }}>
                       {text(skill.reason)}
                     </p>
                   </article>
@@ -638,7 +668,7 @@ export function AnalysisResultPage() {
                       gridTemplateColumns: '140px 1fr',
                       gap: 20,
                       padding: '16px 20px',
-                      background: '#fff',
+                      background: 'var(--surface)',
                       border: '1px solid var(--line)',
                       marginBottom: 12,
                       alignItems: 'center',
@@ -649,7 +679,7 @@ export function AnalysisResultPage() {
                       {text(item.section)}
                     </span>
                     <div>
-                      <strong style={{ display: 'block', fontSize: '0.92rem', color: '#0F172A', marginBottom: 4 }}>
+                      <strong style={{ display: 'block', fontSize: '0.92rem', color: 'var(--text-primary)', marginBottom: 4 }}>
                         {text(item.issue)}
                       </strong>
                       <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--muted)', lineHeight: 1.6 }}>
