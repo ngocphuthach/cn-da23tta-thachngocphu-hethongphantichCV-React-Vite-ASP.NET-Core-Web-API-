@@ -78,7 +78,16 @@ public sealed record AlternativeSkillGroupAdminDto(
     string Name,
     string? Description,
     bool IsActive,
+    long CatalogVersion,
     IReadOnlyList<AlternativeSkillGroupMemberAdminDto> Skills);
+
+public sealed class UpdateAlternativeSkillGroupRequest
+{
+    [Required, StringLength(120)] public string Name { get; init; } = string.Empty;
+    [StringLength(500)] public string? Description { get; init; }
+    public bool IsActive { get; init; }
+    [Range(1, long.MaxValue)] public long ExpectedCatalogVersion { get; init; }
+}
 
 public sealed record AlternativeSkillGroupMemberAdminDto(
     int SkillId,

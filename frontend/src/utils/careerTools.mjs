@@ -264,7 +264,7 @@ function roadmapPhaseContent(track, job, phase) {
   }
   if (phase === 'practice') return {
     description: `${common} Giai đoạn thực hành: kết nối các kỹ năng bắt buộc thành một luồng có thể kiểm thử.`,
-    goal: 'Thực hiện được một chức năng đầu-cuối, có xử lý lỗi và bằng chứng kiểm thử.',
+    goal: 'Thực hiện được một chức năng đầu-cuối, có xử lý lỗi và kết quả kiểm thử.',
     knowledge: 'Tập trung tích hợp module, cấu trúc dữ liệu, xác thực đầu vào, trường hợp biên, logging không nhạy cảm và kiểm thử tự động phù hợp.',
     duration: 'Khoảng 2–4 tuần, không phải cam kết hoàn thành.',
     difficulty: 'Trung bình',

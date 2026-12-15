@@ -57,7 +57,7 @@ export function normalizeAnalysisDisplay(analysis) {
         ? job.missingRequiredSkills.map((skill) => ({
             ...skill,
             jobName: job.jobPositionName,
-            reason: `Chưa thấy bằng chứng rõ ràng về ${skill.name} trong CV (kỹ năng bắt buộc, mức độ ${skill.importance}/5).`,
+            reason: `Chưa thấy nội dung trình bày rõ về ${skill.name} trong CV (kỹ năng bắt buộc, mức độ ${skill.importance}/5).`,
           }))
         : []
     )

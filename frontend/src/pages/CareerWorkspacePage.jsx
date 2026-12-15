@@ -9,6 +9,7 @@ import {
   coverage,
   roadmap,
   skillGap,
+  verifiedCodes,
 } from '../utils/careerTools.mjs'
 import {
   ArrowRightIcon,
@@ -34,8 +35,32 @@ const TABS = [
 
 const percent = (value) =>
   value == null ? '—' : `${Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`
+const pointValue = (value) => Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 2 })
 
 const dateLabel = (value) => (value ? new Date(value).toLocaleDateString('vi-VN') : '')
+
+const rankingOf = (analysis) => Array.isArray(analysis?.result?.backendRanking) ? analysis.result.backendRanking : []
+const scoreOf = (analysis, jobCode, meta) => {
+  const entry = rankingOf(analysis).find((item) => item.jobPositionCode === jobCode)
+  const rankedScore = entry?.backendFitScore
+  if (rankedScore !== null && rankedScore !== undefined && Number.isFinite(Number(rankedScore))) return Number(rankedScore)
+  if (jobCode === (meta?.bestJobPositionCode || analysis?.bestJobPositionCode)
+    && analysis?.overallScore !== null && analysis?.overallScore !== undefined
+    && Number.isFinite(Number(analysis.overallScore))) return Number(analysis.overallScore)
+  return null
+}
+
+function comparisonSummary(delta, addedCount, removedCount, jobName, canCompare) {
+  if (!canCompare) {
+    return 'Chưa thể tính mức cải thiện trực tiếp. Hãy kiểm tra nghề mục tiêu và thông tin tương thích trong Chi tiết kỹ thuật.'
+  }
+  const scoreText = delta > 0
+    ? `Mức khớp theo dữ liệu CV tăng ${pointValue(delta)} điểm phần trăm`
+    : delta < 0
+      ? `Mức khớp theo dữ liệu CV giảm ${pointValue(Math.abs(delta))} điểm phần trăm`
+      : 'Mức khớp theo dữ liệu CV không thay đổi'
+  return `${scoreText} cho nghề ${jobName}. CV sau trình bày thêm ${addedCount} kỹ năng và không còn trình bày ${removedCount} kỹ năng trong danh mục nghề.`
+}
 
 const analysisLabel = (analysis) => {
   const titlePrefix = analysis.cvTitle ? `${analysis.cvTitle} · ` : ''
@@ -128,6 +153,21 @@ function Ring({ value }) {
   )
 }
 
+function ComparisonRing({ value, label }) {
+  const numeric = value !== null && value !== undefined && Number.isFinite(Number(value))
+  const score = numeric ? Math.max(0, Math.min(100, Number(value))) : 0
+  const circumference = 2 * Math.PI * 43
+  return (
+    <div className="cc-compare-ring" role="img" aria-label={label + ': ' + (numeric ? percent(score) : 'ch\u01b0a c\u00f3 \u0111i\u1ec3m')}>
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle className="cc-compare-ring-track" cx="50" cy="50" r="43" />
+        <circle className="cc-compare-ring-value" cx="50" cy="50" r="43" strokeDasharray={circumference} strokeDashoffset={circumference * (1 - score / 100)} />
+      </svg>
+      <div><strong>{numeric ? percent(score) : '\u2014'}</strong><small>M\u1ee9c kh\u1edbp</small></div>
+    </div>
+  )
+}
+
 function PrintHeader({ title, subtitle, meta, printedAt }) {
   return (
     <header className="cc-print-header print-only">
@@ -206,7 +246,7 @@ export function WorkspaceDashboard() {
   const dashboardDescriptions = [
     'Tìm hiểu vai trò, mô tả nghề và kỹ năng liên quan.',
     'Kiểm tra độ đầy đủ và cấu trúc nội dung CV.',
-    'Xác định kỹ năng đã có bằng chứng và kỹ năng cần bổ sung.',
+    'Xác định kỹ năng đã được trình bày trong CV và kỹ năng cần bổ sung.',
     'Lập kế hoạch thực hành và đồng bộ tiến độ với hồ sơ của bạn.',
     'Đối chiếu hai kết quả phân tích đã lưu cùng siêu dữ liệu.',
   ]
@@ -321,6 +361,7 @@ export function CareerWorkspacePage() {
   const [role, setRole] = useState('')
   const [analysisId, setAnalysisId] = useState('')
   const [secondId, setSecondId] = useState('')
+  const [comparisonJobCode, setComparisonJobCode] = useState('')
   const [cvId, setCvId] = useState('')
   const [quality, setQuality] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -404,6 +445,69 @@ export function CareerWorkspacePage() {
     ? roadmapChoiceOverrideState.map
     : storedRoadmapChoices
   const comparison = compareAnalyses(firstData, secondData)
+  const commonComparisonJobs = useMemo(() => {
+    if (!firstData || !secondData) return []
+    const secondCodes = new Set(rankingOf(secondData).map((item) => item.jobPositionCode).filter(Boolean))
+    const ranked = rankingOf(firstData)
+      .filter((item) => item.jobPositionCode && secondCodes.has(item.jobPositionCode))
+      .map((item) => ({ code: item.jobPositionCode, name: item.jobPositionName || item.jobPositionCode }))
+    if (ranked.length) return ranked
+    const firstCode = firstMeta?.bestJobPositionCode || firstData.bestJobPositionCode
+    const secondCode = secondMeta?.bestJobPositionCode || secondData.bestJobPositionCode
+    return firstCode && firstCode === secondCode ? [{ code: firstCode, name: firstCode }] : []
+  }, [firstData, secondData, firstMeta, secondMeta])
+  const effectiveComparisonJobCode = commonComparisonJobs.some((item) => item.code === comparisonJobCode)
+    ? comparisonJobCode
+    : commonComparisonJobs[0]?.code || ''
+  const selectedComparisonJob = roles.find((item) => item.code === effectiveComparisonJobCode)
+  const firstRoleEntry = rankingOf(firstData).find((item) => item.jobPositionCode === effectiveComparisonJobCode)
+  const secondRoleEntry = rankingOf(secondData).find((item) => item.jobPositionCode === effectiveComparisonJobCode)
+  const firstComparisonScore = scoreOf(firstData, effectiveComparisonJobCode, firstMeta)
+  const secondComparisonScore = scoreOf(secondData, effectiveComparisonJobCode, secondMeta)
+  const scoreCompatible = Boolean(
+    comparison?.compatible
+    && effectiveComparisonJobCode
+    && firstComparisonScore !== null
+    && secondComparisonScore !== null,
+  )
+  const scoreDelta = scoreCompatible
+    ? Math.round((secondComparisonScore - firstComparisonScore) * 100) / 100
+    : null
+  const firstAlgorithm = firstData?.result?.algorithmVersion || firstData?.result?.scoringAlgorithm
+  const secondAlgorithm = secondData?.result?.algorithmVersion || secondData?.result?.scoringAlgorithm
+  const firstCatalogVersion = firstData?.result?.catalogVersion
+  const secondCatalogVersion = secondData?.result?.catalogVersion
+  const firstPipeline = firstData?.result?.extractionPipelineVersion || 'default'
+  const secondPipeline = secondData?.result?.extractionPipelineVersion || 'default'
+  const comparisonReason = !comparison?.compatible
+    ? (!firstAlgorithm || !secondAlgorithm || firstAlgorithm !== secondAlgorithm
+      ? 'Kh?ng th? so s?nh tr?c ti?p v? hai k?t qu? thi?u ho?c kh?c phi?n b?n thu?t to?n.'
+      : firstCatalogVersion == null || secondCatalogVersion == null || firstCatalogVersion !== secondCatalogVersion
+        ? 'Kh?ng th? so s?nh tr?c ti?p v? hai k?t qu? thi?u ho?c kh?c phi?n b?n danh m?c.'
+        : firstPipeline !== secondPipeline
+          ? 'Kh?ng th? so s?nh tr?c ti?p v? hai k?t qu? d?ng quy tr?nh tr?ch xu?t kh?c nhau.'
+          : 'Kh?ng th? so s?nh tr?c ti?p do metadata c?a hai k?t qu? kh?ng t??ng th?ch.')
+    : !effectiveComparisonJobCode
+      ? 'Hai k?t qu? kh?ng c? ngh? m?c ti?u chung trong d? li?u ?? l?u.'
+      : firstComparisonScore === null || secondComparisonScore === null
+        ? 'Thi?u ?i?m theo c?ng ngh? m?c ti?u trong m?t ho?c c? hai k?t qu? ?? l?u.'
+        : ''
+  const comparisonSkillRows = useMemo(() => {
+    if (!firstData || !secondData || !effectiveComparisonJobCode) return []
+    const catalogVersion = catalog?.catalogVersion
+    const firstVersion = firstData.result?.catalogVersion
+    const secondVersion = secondData.result?.catalogVersion
+    if (catalogVersion == null || catalogVersion !== firstVersion || catalogVersion !== secondVersion) return []
+    const job = roles.find((item) => item.code === effectiveComparisonJobCode)
+    if (!job) return []
+    const firstVerified = verifiedCodes(firstData.result)
+    const secondVerified = verifiedCodes(secondData.result)
+    return (job.skills || []).map((skill) => ({
+      ...skill,
+      before: firstVerified.has(skill.code),
+      after: secondVerified.has(skill.code),
+    }))
+  }, [catalog, effectiveComparisonJobCode, firstData, roles, secondData])
   const selectedCv = cvs.find((item) => item.cvId === cvId)
   const roleAlternativeGroups = useMemo(() => (catalog?.alternativeSkillGroups || [])
     .map((group) => {
@@ -603,7 +707,7 @@ export function CareerWorkspacePage() {
       <section className="cc-heading no-print">
         <p className="cc-kicker">CAREER STUDIO / 02</p>
         <h1>Không gian phát triển</h1>
-        <p className="muted">Mỗi quyết định nghề nghiệp bắt đầu từ những kỹ năng có bằng chứng.</p>
+        <p className="muted">Mỗi quyết định nghề nghiệp bắt đầu từ những kỹ năng được trình bày trong CV.</p>
       </section>
 
       {pdfError && <div className="notice error no-print" role="alert">{pdfError}</div>}
@@ -709,7 +813,7 @@ export function CareerWorkspacePage() {
 
               {roleAlternativeGroups.length > 0 && <div className="notice info" style={{ marginTop: 16 }}>
                 <strong>Nhóm kỹ năng tương đương · phép HOẶC</strong>
-                <p style={{ margin: '6px 0' }}>Với mỗi nhóm, chỉ cần có bằng chứng cho một kỹ năng thành viên để nhóm được tính; trọng số đại diện ưu tiên liên kết bắt buộc, rồi tới Importance cao nhất.</p>
+                <p style={{ margin: '6px 0' }}>Với mỗi nhóm, chỉ cần một kỹ năng thành viên được trình bày trong CV để nhóm được tính; trọng số đại diện ưu tiên liên kết bắt buộc, rồi tới Importance cao nhất.</p>
                 {roleAlternativeGroups.map((group) => <p key={group.code} style={{ margin: '5px 0' }}>
                   <strong>{group.name}:</strong> {group.members.map((skill) => skill.name).join(' HOẶC ')} · {group.isRequired ? 'Bắt buộc' : 'Ưu tiên'} · mức {group.importance}/5
                 </p>)}
@@ -887,7 +991,7 @@ export function CareerWorkspacePage() {
             {result && job && catalog && (
               <>
                 <p className="muted">
-                  Đối chiếu bằng chứng đã lưu với danh mục hiện tại (phiên bản {catalog.catalogVersion}). Kết quả chỉ
+                  Đối chiếu kỹ năng đã nhận diện với danh mục hiện tại (phiên bản {catalog.catalogVersion}). Kết quả chỉ
                   phản ánh nội dung CV, không xác nhận năng lực thực tế.
                   {result.catalogVersion !== catalog.catalogVersion
                     ? ' Lưu ý: danh mục đã cập nhật so với thời điểm phân tích, vì vậy độ phủ hiện tại có thể khác điểm lịch sử.'
@@ -914,7 +1018,7 @@ export function CareerWorkspacePage() {
                 </div>
 
                 <div className="notice info">
-                  <strong>Lưu ý:</strong> “Chưa tìm thấy trong CV” chỉ mô tả nội dung được nhận diện trong tài liệu, không khẳng định bạn thiếu kỹ năng ngoài thực tế. “Chưa đủ thông tin” nghĩa là kết quả hiện có chưa đủ để xác nhận bằng chứng.
+                  <strong>Lưu ý:</strong> “Chưa tìm thấy trong CV” chỉ mô tả nội dung được nhận diện trong tài liệu, không khẳng định bạn thiếu kỹ năng ngoài thực tế. “Chưa đủ thông tin” nghĩa là nội dung hiện có chưa đủ để xác nhận kỹ năng.
                 </div>
 
                 {tab === 'gap' ? (
@@ -945,7 +1049,7 @@ export function CareerWorkspacePage() {
                         </button>
                       )}
                     </div>
-                    <p className="muted">Các kỹ năng đã có bằng chứng trong CV không được đưa lại vào lộ trình; kế hoạch tập trung vào yêu cầu còn thiếu hoặc chưa đủ thông tin.</p>
+                    <p className="muted">Các kỹ năng đã được trình bày trong CV không được đưa lại vào lộ trình; kế hoạch tập trung vào yêu cầu còn thiếu hoặc chưa đủ thông tin.</p>
 
                     {roadmapStages.map((stage, stageIndex) => (
                       <details className="cc-roadmap-stage" key={stage.title} open={stageIndex === 0}>
@@ -1029,109 +1133,205 @@ export function CareerWorkspacePage() {
       )}
 
       {tab === 'compare' && (
-        <section className="saas-card cc-panel">
+        <section className="saas-card cc-panel cc-compare-panel">
           <PrintHeader
-            title="So sánh hai kết quả phân tích CV"
-            subtitle={
-              firstData && secondData
-                ? `${firstMeta?.cvTitle || 'CV 1'} vs ${secondMeta?.cvTitle || 'CV 2'}`
-                : undefined
-            }
-            meta={
-              comparison
-                ? [
-                    `Điểm #1: ${percent(firstData?.overallScore)}`,
-                    `Điểm #2: ${percent(secondData?.overallScore)}`,
-                    comparison.compatible
-                      ? `Chênh lệch: ${comparison.delta == null ? '—' : `${comparison.delta > 0 ? '+' : ''}${comparison.delta} điểm`}`
-                      : 'Không cùng chuẩn chấm điểm',
-                  ]
-                : []
-            }
+            title="So sánh phiên bản CV"
+            subtitle={firstData && secondData
+              ? (firstMeta?.cvTitle || cvs.find((cv) => cv.cvId === firstData.cvId)?.title || 'CV trước cải thiện') + ' vs ' + (secondMeta?.cvTitle || cvs.find((cv) => cv.cvId === secondData.cvId)?.title || 'CV sau cải thiện')
+              : undefined}
+            meta={comparison
+              ? [
+                  'CV trước cải thiện: ' + (firstMeta?.cvTitle || cvs.find((cv) => cv.cvId === firstData.cvId)?.title || 'CV'),
+                  'CV sau cải thiện: ' + (secondMeta?.cvTitle || cvs.find((cv) => cv.cvId === secondData.cvId)?.title || 'CV'),
+                  scoreCompatible
+                    ? 'Mức cải thiện: ' + (scoreDelta > 0 ? '+' : '') + pointValue(scoreDelta) + ' điểm phần trăm'
+                    : 'Không thể so sánh trực tiếp điểm',
+                ]
+              : []}
             printedAt={printedAt}
           />
 
-          <h2>So sánh hai kết quả CV</h2>
-          <p className="muted">
-            Đối chiếu kỹ năng đã được xác minh bằng chứng và kiểm tra tính tương thích thuật toán/danh mục giữa hai
-            phiên phân tích.
-          </p>
+          <div className="cc-compare-heading">
+            <div>
+              <p className="cc-compare-kicker">CAREER STUDIO / SO SÁNH</p>
+              <h2>So sánh phiên bản CV</h2>
+              <p className="muted">Đối chiếu nội dung được trình bày giữa hai lần phân tích. Mức điểm phản ánh độ khớp với nghề mục tiêu theo dữ liệu CV, không chứng minh năng lực thực tế tăng hay giảm.</p>
+            </div>
+            <button
+              type="button"
+              className="button button-secondary no-print"
+              onClick={() => { setAnalysisId(secondId); setSecondId(analysisId) }}
+              disabled={!analysisId || !secondId || analysisId === secondId}
+              aria-label="Đảo vị trí CV trước cải thiện và CV sau cải thiện"
+            >
+              Đảo vị trí CV CV
+            </button>
+          </div>
 
           <RemoteState state={historyState} />
 
-          <div className="cc-toolbar no-print">
-            {selectFirst}
-            <AnalysisSelect
-              id="career-analysis-secondary"
-              items={items}
-              value={secondId}
-              onChange={setSecondId}
-              label="Kết quả thứ hai"
-            />
+          <div className="cc-compare-selectors no-print">
+            <AnalysisSelect id="career-analysis-primary" items={items} value={analysisId} onChange={setAnalysisId} label="CV trước cải thiện" />
+            <AnalysisSelect id="career-analysis-secondary" items={items} value={secondId} onChange={setSecondId} label="CV sau cải thiện" />
           </div>
 
           {analysisId && <RemoteState state={first} />}
           {secondId && <RemoteState state={second} />}
 
-          {analysisId && secondId && analysisId === secondId && (
-            <Empty>Vui lòng chọn hai kết quả phân tích khác nhau để đối chiếu.</Empty>
+          {!historyState.loading && !historyState.error && items.length < 2 && (
+            <Empty>Để so sánh, cần có ít nhất hai lần phân tích đã hoàn tất.</Empty>
           )}
 
-          {comparison && (
+          {analysisId && secondId && analysisId === secondId && (
+            <Empty>Chọn hai lần phân tích khác nhau để đối chiếu các phiên bản CV.</Empty>
+          )}
+
+          {!analysisId && !historyState.loading && items.length >= 2 && (
+            <Empty>Chọn CV trước cải thiện và CV sau cải thiện để bắt đầu so sánh.</Empty>
+          )}
+
+          {analysisId && !secondId && firstData && (
+            <Empty>Chọn CV sau cải thiện để xem đối chiếu.</Empty>
+          )}
+
+          {!analysisId && secondId && secondData && (
+            <Empty>Chọn CV trước cải thiện để xem đối chiếu.</Empty>
+          )}
+
+          {comparison && firstData && secondData && (
             <>
-              <div className="cc-metrics">
-                <article>
-                  <small>Kết quả thứ nhất</small>
-                  <strong>{percent(firstData.overallScore)}</strong>
-                  <span className="cc-metric-meta">
-                    {firstMeta?.cvTitle || 'CV'} · {dateLabel(firstData.createdAt)} · Alg{' '}
-                    {firstData.result?.algorithmVersion || '—'} · Cat v{firstData.result?.catalogVersion ?? '—'}
-                  </span>
-                </article>
-                <article>
-                  <small>Kết quả thứ hai</small>
-                  <strong>{percent(secondData.overallScore)}</strong>
-                  <span className="cc-metric-meta">
-                    {secondMeta?.cvTitle || 'CV'} · {dateLabel(secondData.createdAt)} · Alg{' '}
-                    {secondData.result?.algorithmVersion || '—'} · Cat v{secondData.result?.catalogVersion ?? '—'}
-                  </span>
-                </article>
-                <article>
-                  <small>Chênh lệch điểm</small>
-                  <strong>
-                    {comparison.delta == null
-                      ? '—'
-                      : `${comparison.delta > 0 ? '+' : ''}${comparison.delta.toLocaleString('vi-VN')} đ`}
-                  </strong>
-                  <span className="cc-metric-meta">
-                    {comparison.compatible ? 'Cùng thuật toán & danh mục' : 'Không cùng chuẩn điểm'}
-                  </span>
-                </article>
+              <div className="cc-compare-target no-print">
+                <label className="cc-field" htmlFor="career-comparison-target">
+                  Nghề mục tiêu chung
+                  <select id="career-comparison-target" value={effectiveComparisonJobCode} onChange={(event) => setComparisonJobCode(event.target.value)}>
+                    {commonComparisonJobs.map((item) => (
+                      <option key={item.code} value={item.code}>{roles.find((jobItem) => jobItem.code === item.code)?.name || item.name}</option>
+                    ))}
+                  </select>
+                </label>
+                {!commonComparisonJobs.length && <span className="cc-compare-unavailable">Hai kết quả không có nghề chung trong dữ liệu đã lưu.</span>}
               </div>
 
-              {!comparison.compatible && <div className="notice warning">{comparison.reason}</div>}
-
-              <div className="cc-feature-grid">
+              <div className="cc-compare-cv-grid">
                 {[
-                  ['Kỹ năng mới có bằng chứng', comparison.added],
-                  ['Không còn bằng chứng', comparison.removed],
-                  ['Vẫn có bằng chứng', comparison.retained],
-                ].map(([label, list]) => (
-                  <article className="cc-tool-card" key={label}>
-                    <h3>{label}</h3>
-                    <div className="cc-chips">
-                      {list.length ? list.map((code) => <span key={code}>{nameOf(code)}</span>) : <span>Không có</span>}
-                    </div>
-                  </article>
-                ))}
+                  { key: 'before', label: 'CV trước cải thiện', analysis: firstData, meta: firstMeta, score: firstComparisonScore, rank: firstRoleEntry, accent: 'before' },
+                  { key: 'after', label: 'CV sau cải thiện', analysis: secondData, meta: secondMeta, score: secondComparisonScore, rank: secondRoleEntry, accent: 'after' },
+                ].map(({ key, label, analysis, meta, score, rank, accent }) => {
+                  const cvTitle = meta?.cvTitle || cvs.find((cv) => cv.cvId === analysis.cvId)?.title || 'CV'
+                  const roleName = rank?.jobPositionName
+                    || selectedComparisonJob?.name
+                    || commonComparisonJobs.find((item) => item.code === effectiveComparisonJobCode)?.name
+                    || effectiveComparisonJobCode
+                    || 'Chưa có nghề chung'
+                  return (
+                    <article className={'cc-compare-cv-card is-' + accent} key={key}>
+                      <div className="cc-compare-card-heading">
+                        <span>{label}</span>
+                        <small>{dateLabel(analysis.createdAt) || 'Không có ngày phân tích'}</small>
+                      </div>
+                      <div className="cc-compare-card-body">
+                        <div className="cc-compare-cv-meta">
+                          <h3 title={cvTitle}>{cvTitle}</h3>
+                          <p>{roleName}</p>
+                          <small>Nghề mục tiêu · {effectiveComparisonJobCode || 'chưa xác định'}</small>
+                        </div>
+                        <ComparisonRing value={score} label={'Mức khớp với ' + roleName} />
+                      </div>
+                    </article>
+                  )
+                })}
               </div>
 
-              <p className="muted">
-                Khác biệt giữa hai lần trích xuất phản ánh nội dung từng bản CV và ngữ cảnh được xác minh; không chứng
-                minh năng lực cá nhân tăng hoặc giảm.
-              </p>
+              <section className={'cc-compare-delta ' + (scoreCompatible ? 'is-comparable' : 'is-unavailable')} aria-live="polite">
+                <div>
+                  <span className="cc-compare-kicker">MỨC CẢI THIỆN</span>
+                  <strong>{scoreCompatible
+                    ? (scoreDelta > 0 ? '+' : '') + pointValue(scoreDelta) + ' điểm phần trăm'
+                    : 'Chưa thể so sánh trực tiếp'}</strong>
+                  <p>{scoreCompatible
+                    ? 'Mức khớp kỹ năng với nghề ' + (selectedComparisonJob?.name || effectiveComparisonJobCode) + ' theo từng phiên bản CV.'
+                    : comparisonReason}</p>
+                </div>
+                {scoreCompatible && (
+                  <span className={'cc-compare-delta-direction ' + (scoreDelta > 0 ? 'is-up' : scoreDelta < 0 ? 'is-down' : 'is-flat')}>
+                    {scoreDelta > 0 ? 'Tăng' : scoreDelta < 0 ? 'Giảm' : 'Không đổi'}
+                  </span>
+                )}
+              </section>
 
-              <button type="button" className="button button-secondary no-print" onClick={handlePrint}>In trang</button>
+              {!scoreCompatible && <div className="notice warning cc-compare-warning">{comparisonReason}</div>}
+
+              <section className="cc-compare-section">
+                <div className="cc-compare-section-heading">
+                  <div><span className="cc-compare-kicker">ĐỐI CHIẾU THEO NGHỀ</span><h3>Kỹ năng trong danh mục mục tiêu</h3></div>
+                  <div className="cc-compare-legend" aria-label="Chú giải trạng thái kỹ năng">
+                    <span><i className="is-present" /> Có trình bày trong CV</span>
+                    <span><i className="is-absent" /> Chưa được ghi nhận</span>
+                  </div>
+                </div>
+                {comparisonSkillRows.length ? (
+                  <div className="cc-compare-skill-chart">
+                    {comparisonSkillRows.map((skill) => (
+                      <div className="cc-compare-skill-row" key={skill.code}>
+                        <strong title={skill.name}>{skill.name}</strong>
+                        {[['before', skill.before], ['after', skill.after]].map(([version, present]) => (
+                          <div className={'cc-compare-bar-cell ' + (present ? 'is-present' : 'is-absent')} key={version}>
+                            <span className="cc-compare-bar-track" aria-hidden="true"><i style={{ '--bar-scale': present ? 1 : 0 }} /></span>
+                            <small>{present ? 'Có trình bày trong CV' : 'Chưa được ghi nhận'}</small>
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                    <div className="cc-compare-chart-labels"><span>Kỹ năng</span><span>CV trước cải thiện</span><span>CV sau cải thiện</span></div>
+                  </div>
+                ) : (
+                  <Empty>{effectiveComparisonJobCode
+                    ? 'Không thể dựng đối chiếu kỹ năng chính xác: phiên bản danh mục của kết quả không khớp danh mục hiện có hoặc thiếu dữ liệu nghề.'
+                    : 'Chọn một nghề có trong cả hai kết quả để đối chiếu kỹ năng.'}</Empty>
+                )}
+              </section>
+
+              <section className="cc-compare-section">
+                <div className="cc-compare-section-heading">
+                  <div><span className="cc-compare-kicker">THAY ĐỔI NỘI DUNG</span><h3>Kỹ năng được trình bày qua các phiên bản</h3></div>
+                  <p className="muted">So sánh trạng thái nhận diện trong CV; không suy ra mức độ thành thạo.</p>
+                </div>
+                <div className="cc-compare-change-grid">
+                  {[
+                    ['Kỹ năng được bổ sung', comparison.added, 'added'],
+                    ['Kỹ năng được duy trì', comparison.retained, 'retained'],
+                    ['Kỹ năng không còn xuất hiện', comparison.removed, 'removed'],
+                  ].map(([label, list, variant]) => (
+                    <article className={'cc-compare-change-card is-' + variant} key={label}>
+                      <div className="cc-compare-change-heading"><h4>{label}</h4><strong>{list.length}</strong></div>
+                      <div className="cc-compare-chips">
+                        {list.length
+                          ? list.map((code) => <span key={code}>{nameOf(code)}</span>)
+                          : <small>Không có kỹ năng trong nhóm này.</small>}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </section>
+
+              <section className="cc-compare-summary">
+                <span className="cc-compare-kicker">NHẬN XÉT TỪ DỮ LIỆU ĐÃ LƯU</span>
+                <p>{comparisonSummary(scoreDelta, comparison.added.length, comparison.removed.length, selectedComparisonJob?.name || effectiveComparisonJobCode, scoreCompatible)}</p>
+                <small>Thay đổi nội dung CV không tự chứng minh năng lực thực tế tăng hoặc giảm.</small>
+              </section>
+
+              <details className="cc-compare-technical">
+                <summary>Chi tiết kỹ thuật</summary>
+                <div>
+                  <span><b>Thuật toán:</b> {firstData.result?.algorithmVersion || firstData.result?.scoringAlgorithm || 'không có dữ liệu'} / {secondData.result?.algorithmVersion || secondData.result?.scoringAlgorithm || 'không có dữ liệu'}</span>
+                  <span><b>Phiên bản danh mục:</b> {firstData.result?.catalogVersion ?? 'không có dữ liệu'} / {secondData.result?.catalogVersion ?? 'không có dữ liệu'}</span>
+                  <span><b>Pipeline trích xuất:</b> {firstData.result?.extractionPipelineVersion || 'mặc định'} / {secondData.result?.extractionPipelineVersion || 'mặc định'}</span>
+                  <span><b>Quy tắc so sánh:</b> chỉ hiển thị chênh lệch khi cùng nghề mục tiêu, thuật toán và phiên bản danh mục tương thích.</span>
+                </div>
+              </details>
+
+              <p className="cc-compare-footnote">Kết quả mang tính tham khảo, dựa trên nội dung được trình bày trong CV.</p>
+              <button type="button" className="button button-secondary no-print" onClick={handlePrint}>In báo cáo so sánh</button>
             </>
           )}
         </section>

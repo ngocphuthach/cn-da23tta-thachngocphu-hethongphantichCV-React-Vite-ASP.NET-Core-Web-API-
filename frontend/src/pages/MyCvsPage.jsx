@@ -929,7 +929,7 @@ export function MyCvsPage() {
                       ))}
                     </div>
                   ) : (
-                    <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--success)' }}>Chưa tìm thấy tiêu chí nào đáp ứng đầy đủ với bằng chứng xác thực.</p>
+                    <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--success)' }}>Chưa tìm thấy tiêu chí nào được trình bày đầy đủ trong CV.</p>
                   )}
                 </div>
 
@@ -937,7 +937,7 @@ export function MyCvsPage() {
                 <div className="saas-card bento-col-6" style={{ padding: '20px', background: 'var(--warning-surface)', border: '1px solid #69512B' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, color: 'var(--warning)', fontWeight: 800, fontSize: '0.95rem' }}>
                     <AlertCircleIcon size={18} />
-                    Tiêu chí chưa đạt hoặc chưa đủ bằng chứng ({matchResult.missingRequirements?.length || 0})
+                    Tiêu chí chưa đạt hoặc chưa được trình bày đầy đủ ({matchResult.missingRequirements?.length || 0})
                   </div>
                   {matchResult.missingRequirements && matchResult.missingRequirements.length > 0 ? (
                     <div style={{ display: 'grid', gap: 10 }}>

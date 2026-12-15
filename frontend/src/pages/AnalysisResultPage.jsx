@@ -136,7 +136,7 @@ function SkillEvidenceChart({ skills }) {
     return result
   }, { applied: 0, mentioned: 0, verifiedOther: 0, uncertain: 0 })
   const chartData = [{ label: 'Kỹ năng AI nhận diện', ...counts }]
-  return <section className="skill-evidence-chart" aria-label="Thống kê trạng thái bằng chứng kỹ năng">
+  return <section className="skill-evidence-chart" aria-label="Thống kê trạng thái kỹ năng được trình bày trong CV">
     <div style={{ height: 115 }}><ResponsiveContainer width="100%" height="100%">
       <BarChart data={chartData} layout="vertical" margin={{ top: 8, right: 12, bottom: 0, left: 8 }}>
         <XAxis type="number" allowDecimals={false} hide />
@@ -424,7 +424,7 @@ export function AnalysisResultPage() {
                   Xem bảng xếp hạng nghề ↓
                 </a>
                 <a href="#skills-section" className="button button-primary" style={{ flex: 1, fontSize: '0.84rem' }}>
-                  Chi tiết kỹ năng & bằng chứng →
+                  Chi tiết kỹ năng được trình bày trong CV →
                 </a>
               </div>
             </section>
@@ -604,7 +604,7 @@ export function AnalysisResultPage() {
                         </span>
                       ) : (
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.72rem', color: 'var(--success)', fontWeight: 700, margin: '4px 0 8px' }}>
-                          <CheckCircleIcon size={12} /> Có trình bày trong CV · {skill.evidenceType === 'Mentioned' ? 'chỉ liệt kê' : skill.evidenceType === 'Applied' ? 'có ngữ cảnh sử dụng' : 'loại bằng chứng chưa phân loại'}
+                          <CheckCircleIcon size={12} /> Có trình bày trong CV · {skill.evidenceType === 'Mentioned' ? 'chỉ liệt kê' : skill.evidenceType === 'Applied' ? 'có ngữ cảnh sử dụng' : 'chưa phân loại ngữ cảnh'}
                         </div>
                       )}
                       {skill.evidence && <details className="skill-evidence-details">

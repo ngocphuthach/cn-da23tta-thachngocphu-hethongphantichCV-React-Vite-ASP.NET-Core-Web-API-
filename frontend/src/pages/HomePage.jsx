@@ -13,7 +13,7 @@ import {
 } from '../components/Icons'
 
 const FEATURES = [
-  ['01', 'Phân tích CV', 'Trích xuất kỹ năng, đối chiếu bằng chứng và tính điểm phù hợp theo trọng số.', FileTextIcon],
+  ['01', 'Phân tích CV', 'Trích xuất kỹ năng, đối chiếu nội dung được trình bày và tính điểm phù hợp theo trọng số.', FileTextIcon],
   ['02', 'Khám phá nghề', 'Tìm hiểu danh mục nghề IT và những kỹ năng liên quan.', CompassIcon],
   ['03', 'Lộ trình phát triển', 'Xác định khoảng cách kỹ năng và từng bước thực hành.', TrendingUpIcon],
   ['04', 'So khớp tuyển dụng', 'Đối chiếu yêu cầu bắt buộc và ưu tiên với nội dung CV.', BriefcaseIcon],
@@ -84,7 +84,7 @@ export function HomePage() {
               </a>
             </div>
             <div className="cc-hero-note">
-              <ShieldCheckIcon size={20} /> Kết quả dựa trên bằng chứng trong CV, không phải chứng nhận năng lực.
+              <ShieldCheckIcon size={20} /> Kết quả dựa trên nội dung được trình bày trong CV, không phải chứng nhận năng lực.
             </div>
           </div>
 

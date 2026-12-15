@@ -32,6 +32,7 @@ export const adminService = {
   audit: (token, page) => adminApiRequest(`${root}/audit?page=${page}&pageSize=20`, { token }),
   alternativeGroups: (token) => adminApiRequest(`${root}/alternative-groups`, { token }),
   createAlternativeGroup: (token, body) => adminApiRequest(`${root}/alternative-groups`, { token, method: 'POST', body }),
+  updateAlternativeGroup: (token, id, body) => adminApiRequest(`${root}/alternative-groups/${id}`, { token, method: 'PUT', body }),
   addAlternativeGroupMember: (token, groupId, skillId) =>
     adminApiRequest(`${root}/alternative-groups/${groupId}/skills/${skillId}`, { token, method: 'PUT' }),
   removeAlternativeGroupMember: (token, groupId, skillId) =>

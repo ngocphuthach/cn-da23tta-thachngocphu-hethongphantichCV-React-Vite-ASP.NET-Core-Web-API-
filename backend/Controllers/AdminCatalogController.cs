@@ -123,6 +123,17 @@ public sealed class AdminCatalogController(CatalogAdminService catalogService) :
         catch { return StatusCode(503, new { message = "Không thể lưu nhóm kỹ năng thay thế lúc này." }); }
     }
 
+    [HttpPut("alternative-groups/{groupId:int}")]
+    public async Task<ActionResult<CatalogMutationResult<AlternativeSkillGroupAdminDto>>> UpdateAlternativeGroup(
+        int groupId, UpdateAlternativeSkillGroupRequest request, CancellationToken cancellationToken)
+    {
+        if (!TryGetActorId(out var actorId)) return Unauthorized();
+        try { return Ok(await catalogService.UpdateAlternativeGroupAsync(actorId, groupId, request, cancellationToken)); }
+        catch (CatalogAdminException exception) { return StatusCode(exception.StatusCode, new { message = exception.Message }); }
+        catch (DbUpdateConcurrencyException) { return Conflict(new { message = "Danh mục vừa được cập nhật. Hãy tải lại trước khi lưu tiếp." }); }
+        catch { return StatusCode(503, new { message = "Không thể cập nhật nhóm kỹ năng tương đương." }); }
+    }
+
     [HttpPut("alternative-groups/{groupId:int}/skills/{skillId:int}")]
     public async Task<ActionResult<CatalogMutationResult<AlternativeSkillGroupAdminDto>>> AddAlternativeGroupMember(
         int groupId, int skillId, CancellationToken cancellationToken)

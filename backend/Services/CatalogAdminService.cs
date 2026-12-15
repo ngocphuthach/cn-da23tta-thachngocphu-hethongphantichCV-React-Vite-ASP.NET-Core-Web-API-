@@ -201,6 +201,8 @@ public sealed partial class CatalogAdminService(CvCareerDbContext dbContext)
 
     public async Task<IReadOnlyList<AlternativeSkillGroupAdminDto>> GetAlternativeGroupsAsync(CancellationToken ct)
     {
+        var catalogVersion = await dbContext.CatalogRevisions.AsNoTracking()
+            .Where(item => item.RevisionId == 1).Select(item => item.Version).SingleAsync(ct);
         var groups = await dbContext.AlternativeSkillGroups.AsNoTracking()
             .Include(item => item.Members).ThenInclude(member => member.Skill)
             .OrderBy(item => item.Name).Take(100).ToListAsync(ct);
@@ -210,6 +212,7 @@ public sealed partial class CatalogAdminService(CvCareerDbContext dbContext)
             item.Name,
             item.Description,
             item.IsActive,
+            catalogVersion,
             item.Members.Where(member => member.Skill.IsActive)
                 .OrderBy(member => member.Skill.Name)
                 .Select(member => new AlternativeSkillGroupMemberAdminDto(
@@ -241,8 +244,37 @@ public sealed partial class CatalogAdminService(CvCareerDbContext dbContext)
         await dbContext.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return new(new AlternativeSkillGroupAdminDto(
-            group.GroupId, group.Code, group.Name, group.Description, group.IsActive, []),
+            group.GroupId, group.Code, group.Name, group.Description, group.IsActive, version, []),
             version, []);
+    }
+
+    public async Task<CatalogMutationResult<AlternativeSkillGroupAdminDto>> UpdateAlternativeGroupAsync(
+        Guid actorId, int groupId, UpdateAlternativeSkillGroupRequest request, CancellationToken ct)
+    {
+        ValidateText(request.Name, 120, required: true);
+        ValidateText(request.Description, 500, required: false);
+        await using var tx = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        await EnsureAdminAsync(actorId, ct);
+        var revision = await dbContext.CatalogRevisions.SingleOrDefaultAsync(item => item.RevisionId == 1, ct)
+            ?? throw new CatalogAdminException(503, "Chưa khởi tạo phiên bản danh mục.");
+        if (request.ExpectedCatalogVersion != revision.Version)
+            throw new CatalogAdminException(409, "Danh mục đã đổi kể từ khi mở biểu mẫu. Hãy tải lại trước khi lưu.");
+        var group = await dbContext.AlternativeSkillGroups.Include(item => item.Members)
+            .ThenInclude(member => member.Skill).SingleOrDefaultAsync(item => item.GroupId == groupId, ct)
+            ?? throw new CatalogAdminException(404, "Không tìm thấy nhóm kỹ năng tương đương.");
+        var before = new { group.Name, group.Description, group.IsActive };
+        group.Name = request.Name.Trim();
+        group.Description = request.Description?.Trim();
+        group.IsActive = request.IsActive;
+        await AddAuditAsync(actorId, "Update", "AlternativeSkillGroup", group.Code, before,
+            new { group.Name, group.Description, group.IsActive }, ct);
+        revision.Version++;
+        await dbContext.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        var skills = group.Members.Where(member => member.Skill.IsActive)
+            .Select(member => new AlternativeSkillGroupMemberAdminDto(member.SkillId, member.Skill.Code, member.Skill.Name))
+            .ToArray();
+        return new(new(group.GroupId, group.Code, group.Name, group.Description, group.IsActive, revision.Version, skills), revision.Version, []);
     }
 
     public async Task<CatalogMutationResult<AlternativeSkillGroupAdminDto>> SetAlternativeGroupMemberAsync(
@@ -290,6 +322,7 @@ public sealed partial class CatalogAdminService(CvCareerDbContext dbContext)
             group.Name,
             group.Description,
             group.IsActive,
+            version,
             dtoSkills),
             version, []);
     }

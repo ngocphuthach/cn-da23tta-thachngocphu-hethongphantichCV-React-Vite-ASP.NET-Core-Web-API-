@@ -99,6 +99,14 @@ test('same catalog and algorithm can compare', () => {
   assert.equal(cmp.delta, 10)
 })
 
+test('compatible comparison preserves decreasing and unchanged score differences', () => {
+  const a = { analysisId: '1', status: 'Completed', overallScore: 67.5, result }
+  const lower = { analysisId: '2', status: 'Completed', overallScore: 50, result }
+  const unchanged = { analysisId: '3', status: 'Completed', overallScore: 67.5, result }
+  assert.equal(compareAnalyses(a, lower).delta, -17.5)
+  assert.equal(compareAnalyses(a, unchanged).delta, 0)
+})
+
 test('alternative skill groups collapse 2+ job skills cleanly without double-counting', () => {
   const altJob = {
     skills: [
